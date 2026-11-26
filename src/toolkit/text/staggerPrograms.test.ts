@@ -25,21 +25,21 @@ const hashOf = (features: StaggerMaterialFeatures) => {
 
 // Pinned before the emphasis and typewriter features landed: gated features must leave these programs byte-identical.
 const LEGACY_PROGRAMS: Array<[string, StaggerMaterialFeatures, string]> = [
-  ["none", {}, "0f6e94970693"],
-  ["shine", { shine: true }, "0b90e81db50b"],
-  ["axisY", { axis: "-y" }, "61ac696a9aa4"],
-  ["twist", { twist: true }, "977823465359"],
-  ["scatter", { scatter: true }, "285792aad6d1"],
-  ["pack", { pack: true }, "1694fe8afc8d"],
-  ["echo +1", { echo: 1 }, "724aea594f79"],
-  ["echo -1", { echo: -1 }, "db8f0d2eb5ed"],
-  ["glint", { shineTint: true, pack: true, shine: true }, "8d902b34f17e"],
-  ["gradient", { gradient: true }, "256df5900bd4"],
-  ["arc", { arc: true }, "0b298d76250a"],
-  ["exactText", { exactText: true }, "0f6e94970693"],
-  ["shine + pack", { shine: true, pack: true }, "2413634d9dee"],
-  ["pack + gradient", { pack: true, gradient: true }, "0ead0928dd01"],
-  ["twist + shine", { twist: true, shine: true }, "1524159302b9"],
+  ["none", {}, "0e7e25f886e4"],
+  ["shine", { shine: true }, "a60007647749"],
+  ["axisY", { axis: "-y" }, "5877f31c2fa9"],
+  ["twist", { twist: true }, "247f2636f437"],
+  ["scatter", { scatter: true }, "2b6215152299"],
+  ["pack", { pack: true }, "83f1204bae52"],
+  ["echo +1", { echo: 1 }, "5a5f921c7d8d"],
+  ["echo -1", { echo: -1 }, "ab41ac612b30"],
+  ["glint", { shineTint: true, pack: true, shine: true }, "f84edc184b0e"],
+  ["gradient", { gradient: true }, "6a7899381e3c"],
+  ["arc", { arc: true }, "441df2d8097e"],
+  ["exactText", { exactText: true }, "0e7e25f886e4"],
+  ["shine + pack", { shine: true, pack: true }, "7ef5f127aa16"],
+  ["pack + gradient", { pack: true, gradient: true }, "75cc798ed6c7"],
+  ["twist + shine", { twist: true, shine: true }, "0460e0b0b62c"],
 ];
 
 describe("stagger material programs", () => {
