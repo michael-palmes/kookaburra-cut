@@ -938,6 +938,30 @@ mod tests {
         std::fs::write(path, text).unwrap();
     }
 
+    #[test]
+    fn rewriting_a_manifest_keeps_untouched_floats_exact() {
+        let dir = scratch_dir();
+        let path = dir.join("template.json");
+        let text =
+            r#"{"preview":{"poster":0},"look":[0.99634467830471407,1.17475978290269373e89]}"#;
+        let mut value: Value = serde_json::from_str(text).unwrap();
+        value["preview"]["poster"] = serde_json::json!(2);
+        atomic_write_json(&path, &value).unwrap();
+        let read = read_json(&path).unwrap();
+        assert_eq!(
+            read["look"][0].as_f64(),
+            Some("0.99634467830471407".parse::<f64>().unwrap())
+        );
+        assert_eq!(
+            read["look"][1].as_f64(),
+            Some("1.17475978290269373e89".parse::<f64>().unwrap())
+        );
+        let first = std::fs::read(&path).unwrap();
+        atomic_write_json(&path, &read).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), first);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A workspace project with one referenced asset, one unreferenced asset and a snapshot.
     fn sample_project(dir: &Path) {
         write(
