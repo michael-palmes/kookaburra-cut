@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-11-30
+
 ### Fixed
 
 - Present and editor playback stay smooth on long projects. A long deck no

@@ -5,7 +5,7 @@ plain words, what can leave the Mac, what the app keeps, how to clear it, and
 how an organisation can lock it down. The engineering version, with the file or
 command behind every sentence, is [SECURITY.md](../SECURITY.md).
 
-This page describes version 0.25.0. Three changes since 0.24.0: scenes can no
+This page describes version 0.25.1. Three changes since 0.24.0: scenes can no
 longer open a live website (0.24.0 still can, after you press Allow for the
 site); Claude is off until you turn it on; and a copy installed from the
 package no longer checks for updates itself. On 0.21.1, pressing Allow on a shared project

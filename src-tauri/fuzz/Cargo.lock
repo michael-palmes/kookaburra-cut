@@ -2250,7 +2250,7 @@ dependencies = [
 
 [[package]]
 name = "kookaburra-cut"
-version = "0.25.0"
+version = "0.25.1"
 dependencies = [
  "allsorts",
  "base64 0.23.1",
