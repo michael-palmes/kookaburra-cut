@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type PerspectiveCamera, Vector2, type WebGLRenderer } from "three";
 import type { LightingSpec, Theme } from "../theme/tokens";
 import type { FrameSpec } from "../toolkit/frame/types";
@@ -49,6 +49,7 @@ import { compareSpecOf, resolveCompareFrame } from "./sceneCompare";
 import type { SceneDoc } from "./sceneDocSchema";
 import { getSceneHosts, sceneHostsCommitted, subscribeSceneHosts } from "./sceneHostRegistry";
 import { buildCompareBLightingTracks, buildLightingTracks } from "./sceneLighting";
+import { createSceneResidency } from "./sceneRelease";
 import { buildRoomTracks } from "./sceneRoom";
 import { buildSceneRenderStates, resolveFramePlans } from "./sceneState";
 import { resolveAt, type SceneSlot } from "./sceneTimeline";
@@ -70,6 +71,9 @@ import { useSceneStageFloors } from "./stageRegistry";
 import { beginSupersample, endSupersample } from "./supersample";
 
 const SETTLE_MS = 150;
+
+/** Scenes the editor keeps GPU memory for: the ones it drew last, so a scrub back is instant and a long project never holds every stage at once. */
+const RESIDENT_SCENES = 3;
 
 const bufferSize = new Vector2();
 
@@ -170,6 +174,7 @@ export function CompositorDriver({
   // Paused blur draws only on the frame its settle timer fires; any other paused frame renders plain and re-arms it, so scrubs, hovers and edits stay one render each and never show a stale blur.
   const settle = useRef({ timer: 0, fired: false });
   const progress = useRef<PreviewProgress | null>(null);
+  const [residency] = useState(() => createSceneResidency(RESIDENT_SCENES));
   useEffect(
     () => () => {
       clearTimeout(settle.current.timer);
@@ -318,6 +323,7 @@ export function CompositorDriver({
     else s.camera.layers.enable(HELPER_LAYER);
     const currentMs = useClockStore.getState().currentMs;
     const resolved = resolveAt(slots, currentMs);
+    residency(resolved.active.map((a) => a.index));
     // Preview-only draft merge: an in-flight camera drag replaces its scene's track for this render, read imperatively (never a subscription into the render) and unreachable during export (`isExporting` above; the export loop samples only `ExportOptions.sceneDocs`).
     let tracks: readonly (SceneCameraTracks | null)[] = sceneTracks;
     const draft = useCameraEditStore.getState().draft;

@@ -2,8 +2,9 @@ import { createTimeline, engine } from "animejs";
 import { createContext, useContext, useMemo } from "react";
 import type { SceneTime } from "../toolkit/types";
 import { type ShutterSample, useClockStore } from "./clock";
+import { isExporting } from "./exportState";
 import { FPS } from "./format";
-import { useSceneContext } from "./sceneContext";
+import { type SceneTimeContext, useSceneContext } from "./sceneContext";
 
 /** How far a subtree's own time travels inside a motion blur shutter: undefined inherits the scene's Objects switch, 0 pins it at the frame instant. */
 export const MotionBlurContext = createContext<number | undefined>(undefined);
@@ -76,10 +77,25 @@ export function useFrameTimeline(scale?: number): SceneTime {
   return useSceneTime(scale, undefined);
 }
 
+/** How far past either end of its window a preview keeps a scene on the live clock. */
+export const SCENE_CLOCK_MARGIN_MS = 250;
+
+/** The clock a scene reads. A preview rests a scene beyond its window (plus the margin) at the nearest edge, so a tick re-renders only the scenes the compositor can draw, never all of a long project's; an export keeps every scene on the exact clock. */
+export function sceneClockMs(
+  clockMs: number,
+  scene: SceneTimeContext | null,
+  exporting: boolean,
+): number {
+  if (!scene || exporting) return clockMs;
+  const from = scene.startMs - SCENE_CLOCK_MARGIN_MS;
+  const to = scene.startMs + scene.durationMs + SCENE_CLOCK_MARGIN_MS;
+  return clockMs < from ? from : clockMs > to ? to : clockMs;
+}
+
 function useSceneTime(scale: number | undefined, stepFps: number | undefined): SceneTime {
-  const frameMs = useClockStore((s) => s.currentMs);
-  const totalMs = useClockStore((s) => s.durationMs);
   const scene = useSceneContext();
+  const frameMs = useClockStore((s) => sceneClockMs(s.currentMs, scene, isExporting()));
+  const totalMs = useClockStore((s) => s.durationMs);
   const inherited = useContext(MotionBlurContext);
   const index = scene?.index;
   const own = scale ?? inherited;

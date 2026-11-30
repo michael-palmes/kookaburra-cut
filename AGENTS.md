@@ -392,3 +392,12 @@ intuition before the probe settled it).
   (`toolkit/stage/renderOnce.ts`): 36 to 47 fps on Unveil's six-phone fly-by,
   bytes unchanged. What is left there is fill rate: the mirror, the haze
   (`no-volumetric` reads 63 fps) and the lens blur.
+- **Twelfth measured impactor (2026-11-30): every scene re-rendering every
+  tick.** `useTimeline` re-rendered all of a project's scenes on each clock
+  tick, so a 67-scene deck kept Present's stage worker 97% busy in React,
+  drawing 0 fps, and a slide took 1 to 25 s to leave. A preview now rests a
+  scene beyond its window at the nearest edge (`sceneClockMs`; exports keep
+  the exact clock): 51 to 60 fps, slides change in 0.6 s. Present and the
+  editor also let a stage scene's mirror, shadows and screens go once others
+  have drawn since (`createSceneResidency`), so a deck of satin floors no
+  longer gains about 0.5 GB a 4K slide until WebKit reloads the window.
