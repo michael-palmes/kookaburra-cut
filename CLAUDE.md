@@ -392,3 +392,35 @@ intuition before the probe settled it).
   (`toolkit/stage/renderOnce.ts`): 36 to 47 fps on Unveil's six-phone fly-by,
   bytes unchanged. What is left there is fill rate: the mirror, the haze
   (`no-volumetric` reads 63 fps) and the lens blur.
+- **Twelfth measured impactor (2026-11-30): every scene re-rendering every
+  tick.** `useTimeline` re-rendered all of a project's scenes on each clock
+  tick, so a 67-scene deck kept Present's stage worker 97% busy in React,
+  drawing 0 fps, and a slide took 1 to 25 s to leave. A preview now rests a
+  scene beyond its window at the nearest edge (`sceneClockMs`; exports keep
+  the exact clock): 51 to 60 fps, slides change in 0.6 s. Present and the
+  editor also let a stage scene's mirror, shadows and screens go once others
+  have drawn since (`createSceneResidency`), so a deck of satin floors no
+  longer gains about 0.5 GB a 4K slide until WebKit reloads the window.
+- **Thirteenth measured impactor (2026-11-30): every scene's images on the
+  GPU from load.** drei's `useTexture` uploads on mount and every scene mounts
+  at load, so a 67-scene deck held 760 MB of image textures (4K backgrounds
+  and screenshots, 38 to 53 MB each) in both the editor and Present from the
+  first frame. A scene's images now upload on its first draw, the next
+  scene's one a frame ahead (`useImageTexture`, `useSceneTextures`,
+  `warmSceneTextures`), and go with the residency: 12 MB at load, 150 to
+  380 MB across the deck, about 0.5 GB off each WebContent, bytes unchanged.
+  A capture the residency skips (the Scene tab's thumbnail, the only draw
+  while Present covers the editor) now lets its scene go too.
+- **Fourteenth measured impactor (2026-11-30): shaders compiled on a
+  scene's first draw.** Each lit stage scene's lights give its materials
+  programs of their own, so the first visit to each slide of a long deck
+  compiled 10 to 28 of them in the frame it appeared: an 82 to 252 ms
+  stall. Present and editor playback now compile the next scene's programs
+  once the current one has held alone for 30 frames, under its own lights
+  and environment, for the canvas and a linear target (`shaderWarmup.ts`:
+  parallel compiles, 1 to 10 ms of main thread), then read each one back
+  when it is ready, so slides enter with no new programs. Present also
+  memoises each scene's host, so a deck change re-renders the scenes it
+  moved, not all 67 (20 to 30 ms to under 8). Entry frames now peak at 37
+  to 78 ms; what is left is the scene's first draw on the GPU: its shadow
+  maps (13 to 16 ms) and floor mirror (9 to 54 ms). Exports never warm.

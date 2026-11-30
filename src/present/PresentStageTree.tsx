@@ -1,5 +1,5 @@
 import { useThree } from "@react-three/fiber";
-import { type ReactNode, Suspense, useEffect, useMemo } from "react";
+import { memo, type ReactNode, Suspense, useEffect, useMemo } from "react";
 import { useClockStore } from "../engine/clock";
 import { FramePanel } from "../engine/FramePanel";
 import { PersistentLayer } from "../engine/PersistentLayer";
@@ -17,7 +17,7 @@ import {
   projectMusicValue,
 } from "../engine/sceneContext";
 import { animatedFixtureLightIds, buildLightingTracks } from "../engine/sceneLighting";
-import { buildRoomTracks } from "../engine/sceneRoom";
+import { buildRoomTracks, type RoomTrack } from "../engine/sceneRoom";
 import { useEditorStore } from "../store/editorStore";
 import { ChartFallback } from "../toolkit/chart/ChartFallback";
 import { DevicesFallback } from "../toolkit/device/Device";
@@ -67,6 +67,65 @@ function ProjectScope({ project, children }: { project: LoadedProject; children:
   );
 }
 
+/** One scene's host, memoised: a deck change re-renders only the scenes whose timing it moved, never every scene of a long deck. */
+const PresentScene = memo(function PresentScene({
+  project,
+  index,
+  startMs,
+  durationMs,
+  roomTrack,
+  animatedFixtureLightIds,
+}: {
+  project: LoadedProject;
+  index: number;
+  startMs: number;
+  durationMs: number;
+  roomTrack: RoomTrack | null;
+  animatedFixtureLightIds: ReadonlySet<string> | undefined;
+}) {
+  const scene = project.scenes[index];
+  const SceneComponent = scene.Scene;
+  return (
+    <SceneHost
+      index={index}
+      id={project.sceneFiles[index]}
+      startMs={startMs}
+      durationMs={durationMs}
+      lengthMs={project.slots[index].durationMs}
+      doc={project.sceneDocs[index]}
+      theme={project.sceneThemes[index]}
+      frame={project.sceneFrames[index]}
+      animatedFixtureLightIds={animatedFixtureLightIds}
+    >
+      <AssetBoundary
+        label={`scene ${index + 1}`}
+        resetKey={project}
+        onError={sceneRenderErrorReporter(project, index)}
+      >
+        {isSceneErrorCard(scene) ? (
+          <SceneComponent />
+        ) : (
+          <SceneRoomScope track={roomTrack}>
+            <SceneBackground />
+            <SceneRoom />
+            <SceneComponent />
+            <SceneMediaFallback />
+            <DevicesFallback />
+            <ObjectsFallback />
+            <LayeredScreenshotFallback />
+            <ChartFallback />
+            <MosaicFallback />
+            <TapsFallback />
+            <TextFallback />
+          </SceneRoomScope>
+        )}
+      </AssetBoundary>
+    </SceneHost>
+  );
+});
+
+const PresentPanel = memo(FramePanel);
+
 /** Present's canvas tree, mounted by the Present window's stage worker: the slideshow or video scene hosts with their anchors, the panels, the hoisted morphs in video mode, and the present compositor driver. Moved verbatim out of PresentApp, which keeps only chrome. */
 export function PresentStageTree({ project }: { project: LoadedProject | null }) {
   const theme = useEditorStore((s) => s.theme);
@@ -108,49 +167,21 @@ export function PresentStageTree({ project }: { project: LoadedProject | null })
           <ProjectLightingContext.Provider value={project.projectLighting ?? null}>
             <ProjectMusicContext.Provider value={musicValue}>
               <Suspense fallback={null}>
-                {project.scenes.map((scene, i) => {
+                {project.scenes.map((_, i) => {
                   const slot = project.slots[i];
-                  const SceneComponent = scene.Scene;
                   const active = mode === "slideshow" && deck.sceneIndex === i;
                   return (
-                    <SceneHost
+                    <PresentScene
                       key={sceneMountKey(project.id, project.sceneFiles[i])}
+                      project={project}
                       index={i}
-                      id={project.sceneFiles[i]}
                       startMs={mode === "slideshow" ? (anchors[i] ?? slot.startMs) : slot.startMs}
                       durationMs={
                         active ? slot.durationMs + ACTIVE_DURATION_EXTENSION_MS : slot.durationMs
                       }
-                      lengthMs={slot.durationMs}
-                      doc={project.sceneDocs[i]}
-                      theme={project.sceneThemes[i]}
-                      frame={project.sceneFrames[i]}
+                      roomTrack={roomTracks?.[i] ?? null}
                       animatedFixtureLightIds={animatedFixtureLightSets[i]}
-                    >
-                      <AssetBoundary
-                        label={`scene ${i + 1}`}
-                        resetKey={project}
-                        onError={sceneRenderErrorReporter(project, i)}
-                      >
-                        {isSceneErrorCard(scene) ? (
-                          <SceneComponent />
-                        ) : (
-                          <SceneRoomScope track={roomTracks?.[i] ?? null}>
-                            <SceneBackground />
-                            <SceneRoom />
-                            <SceneComponent />
-                            <SceneMediaFallback />
-                            <DevicesFallback />
-                            <ObjectsFallback />
-                            <LayeredScreenshotFallback />
-                            <ChartFallback />
-                            <MosaicFallback />
-                            <TapsFallback />
-                            <TextFallback />
-                          </SceneRoomScope>
-                        )}
-                      </AssetBoundary>
-                    </SceneHost>
+                    />
                   );
                 })}
                 {/* Hoisted morphs key off the authored global timeline, which a slideshow's steered clock no longer matches; video mode keeps them. */}
@@ -165,7 +196,7 @@ export function PresentStageTree({ project }: { project: LoadedProject | null })
                   const slot = project.slots[i];
                   const active = mode === "slideshow" && deck.sceneIndex === i;
                   return (
-                    <FramePanel
+                    <PresentPanel
                       key={`${sceneMountKey(project.id, project.sceneFiles[i])}:panel`}
                       index={i}
                       startMs={mode === "slideshow" ? (anchors[i] ?? slot.startMs) : slot.startMs}

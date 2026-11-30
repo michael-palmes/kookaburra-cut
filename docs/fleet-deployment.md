@@ -1,6 +1,6 @@
 # Deploying Kookaburra Cut with an MDM
 
-Written against version 0.24.0; wherever an earlier version differs, the text
+Written against version 0.25.1; wherever an earlier version differs, the text
 says so. Copy-paste recipes for Jamf Pro,
 Kandji (now Iru), Mosyle and Microsoft Intune: install the app, force a posture
 with a configuration profile, check a Mac, serve updates from your own server,
@@ -21,8 +21,8 @@ recipes has run on a live tenant yet ([Not yet](#not-yet)).
   `.github/workflows/release.yml` say there is no Intel build).
 - **The release.** Verify it first ([fleet.md, "Verify a
   release"](./fleet.md#verify-a-release)), then take the DMG's SHA-256 from its
-  `SHA256SUMS`. For 0.24.0 that is
-  `d706b79c4c58d06ab3f4d574d575439f320cf0310d89c70676aa3627fba87bb3`.
+  `SHA256SUMS`. For 0.25.1 that is
+  `fa6b1549d538c6b90762fd58155b3ef6778facb0e378d38e670e5c4a8497dfc2`.
 - **The version.** Managed keys start at 0.22.2: an earlier build honours none
   ([Choose a posture](#2-choose-a-posture) says which key arrives when).
 - **One updater per Mac.** Either your MDM delivers each version, or the in-app
@@ -44,8 +44,8 @@ tries again later.
 
 | Parameter | Default | Set it to |
 | --- | --- | --- |
-| 4 | `0.24.0` | The version to install |
-| 5 | 0.24.0's DMG SHA-256 | That version's DMG line in `SHA256SUMS` |
+| 4 | `0.25.1` | The version to install |
+| 5 | 0.25.1's DMG SHA-256 | That version's DMG line in `SHA256SUMS` |
 | 6 | The GitHub release's download folder | Your own copy of the DMG's folder, for Macs that cannot reach GitHub (HTTPS only) |
 
 Jamf Pro passes parameters 4 to 6 (1 to 3 are its own). Elsewhere, edit the
@@ -58,8 +58,8 @@ while the app is open.
 # Installs Kookaburra Cut from its release DMG once the pinned SHA-256 and Developer ID team check out (docs/fleet-deployment.md).
 set -euo pipefail
 
-VERSION="${4:-0.24.0}"
-DMG_SHA256="${5:-d706b79c4c58d06ab3f4d574d575439f320cf0310d89c70676aa3627fba87bb3}"
+VERSION="${4:-0.25.1}"
+DMG_SHA256="${5:-fa6b1549d538c6b90762fd58155b3ef6778facb0e378d38e670e5c4a8497dfc2}"
 BASE_URL="${6:-https://github.com/michael-palmes/kookaburra-cut/releases/download/v$VERSION}"
 
 TEAM_ID="Q4B8N8ZKA2"
@@ -179,7 +179,7 @@ the Library items kept their names.
   ```bash
   #!/bin/bash
   v="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "/Applications/Kookaburra Cut.app/Contents/Info.plist" 2>/dev/null)"
-  [ "$v" = "0.24.0" ]
+  [ "$v" = "0.25.1" ]
   ```
 
   Or run `install-kookaburra-cut.sh` as a Custom Script instead, which also
@@ -245,11 +245,11 @@ and [`kookaburra-cut-open.mobileconfig`](../packaging/mdm/kookaburra-cut-open.mo
 The From column is the first release whose `Key::ALL` in `managed.rs` holds the
 key, and an older build ignores it: deploy 0.22.3 or later, since on 0.22.2 the
 open profile changes nothing and the mirrored one leaves checks on GitHub.
-`AuditLogPath` needs 0.23.0, and `RequireManagedClaude` the release after 0.24.0:
+`AuditLogPath` needs 0.23.0, and `RequireManagedClaude` 0.25.0:
 0.24.0 and earlier ignore the key, and there Claude is on from the first launch.
 
 `DisableLiveWebsites` and `AllowedWebsiteOrigins` are retired. Live website
-scenes were removed after 0.24.0, so a later build reads neither key and locks
+scenes were removed in 0.25.0, so that build and later read neither key and lock
 nothing for them ([mdm.md, "Retired keys"](./mdm.md#retired-keys)). The
 profiles keep both for Macs still on 0.24.0 or earlier, where they turn live
 websites off; drop them once no Mac runs those versions.
@@ -444,7 +444,7 @@ checkout of the release's tag for `scripts/verify-updater-sig.mjs`, which checks
 the signature the way the app does:
 
 ```bash
-V=0.24.0
+V=0.25.1
 MIRROR=https://updates.example.com/kookaburra-cut
 D="$(mktemp -d)"
 gh release download "v$V" --repo michael-palmes/kookaburra-cut -D "$D" \

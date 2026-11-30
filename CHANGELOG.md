@@ -8,21 +8,42 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Claude is off until you turn it on. The app asks once, and Settings ▸ Claude
-  has the switch. While it is off the app writes no agent files into your
-  projects, keeps no bridge folder and shows no Claude buttons. Turning it on
-  works at once, with no relaunch. After updating, turn it on again to keep
-  using Edit with Claude.
-- A copy installed from the `.pkg` no longer checks for updates or installs
-  them itself: whoever installed it delivers the next one. Settings ▸ Updates
-  says so. A configuration profile can turn the in-app updater back on. Copies
-  from the DMG update as before.
+- Long projects use less memory in the editor and Present. A scene's images
+  now go to the graphics card when the scene first plays and leave once you
+  have moved on, so a long deck no longer holds every image from the start.
+- Present no longer stutters the first time it shows each 3D stage slide.
+  The next slide prepares its shaders while the current one holds, and
+  changing slides redraws only the slides that move.
+
+## [0.25.1] - 2026-11-30
+
+### Fixed
+
+- Present and editor playback stay smooth on long projects. A long deck no
+  longer stalls at a few frames a second or takes seconds to change slides,
+  and a deck of 3D stage scenes no longer runs out of memory and reloads the
+  Present window part way through.
+
+## [0.25.0] - 2026-11-26
 
 ### Added
 
 - `RequireManagedClaude`, a managed preference for fleets: Claude can be
   turned on only on a Mac that carries your organisation's own Claude Code
   settings, with its login pinned. See `docs/mdm.md`.
+
+### Changed
+
+- Claude is off until you turn it on. The app asks once, and Settings ▸ Claude
+  has the switch. While it is off the app writes no agent files into your
+  projects, keeps no bridge folder and shows no Edit with Claude buttons, only
+  a grey Set up Claude button that reopens the choice. Turning it on works at
+  once, with no relaunch. After updating, turn it on again to keep using Edit
+  with Claude.
+- A copy installed from the `.pkg` no longer checks for updates or installs
+  them itself: whoever installed it delivers the next one. Settings ▸ Updates
+  says so. A configuration profile can turn the in-app updater back on. Copies
+  from the DMG update as before.
 
 ### Removed
 
@@ -37,6 +58,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   A profile that still forces them changes nothing. Keep them while any Mac
   runs 0.24.0 or earlier. See `docs/mdm.md`, "Retired keys".
 
+### Fixed
+
+- Present no longer opens on a blank screen in a project with many staged
+  scenes. It drew before every scene was ready, so the scenes drew at once
+  and the stage hung.
+- Several satin floors in one render no longer hang the stage: a floor seen
+  in another floor's mirror keeps its last reflection.
+
 ### Security
 
 - With live websites gone, nothing loads remote content inside the app. What
@@ -45,6 +74,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Nothing is prepared for an AI agent until you turn Claude on. Before this,
   every project you opened got the agent kit and the app kept a bridge folder,
   whether or not you used Claude.
+- `cookie` is 0.18.3, which fixes RUSTSEC-2026-0594, the advisory 0.24.0
+  listed as known. The app never built the affected code.
 
 ## [0.24.0] - 2026-11-24
 

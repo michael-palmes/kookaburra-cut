@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type PerspectiveCamera, Vector2, type WebGLRenderer } from "three";
 import type { LightingSpec, Theme } from "../theme/tokens";
 import type { FrameSpec } from "../toolkit/frame/types";
@@ -49,9 +49,11 @@ import { compareSpecOf, resolveCompareFrame } from "./sceneCompare";
 import type { SceneDoc } from "./sceneDocSchema";
 import { getSceneHosts, sceneHostsCommitted, subscribeSceneHosts } from "./sceneHostRegistry";
 import { buildCompareBLightingTracks, buildLightingTracks } from "./sceneLighting";
+import { createSceneResidency, sceneAfter, warmSceneTextures } from "./sceneRelease";
 import { buildRoomTracks } from "./sceneRoom";
-import { buildSceneRenderStates, resolveFramePlans } from "./sceneState";
+import { buildSceneRenderStates, resolveFramePlans, resolveFrameSceneStates } from "./sceneState";
 import { resolveAt, type SceneSlot } from "./sceneTimeline";
+import { createShaderWarmup } from "./shaderWarmup";
 import {
   accumulateFrame,
   type ShutterAccumulator,
@@ -70,6 +72,9 @@ import { useSceneStageFloors } from "./stageRegistry";
 import { beginSupersample, endSupersample } from "./supersample";
 
 const SETTLE_MS = 150;
+
+/** Scenes the editor keeps GPU memory for: the last ones it drew, so a long project never holds every stage at once. */
+const RESIDENT_SCENES = 3;
 
 const bufferSize = new Vector2();
 
@@ -170,6 +175,8 @@ export function CompositorDriver({
   // Paused blur draws only on the frame its settle timer fires; any other paused frame renders plain and re-arms it, so scrubs, hovers and edits stay one render each and never show a stale blur.
   const settle = useRef({ timer: 0, fired: false });
   const progress = useRef<PreviewProgress | null>(null);
+  const [residency] = useState(() => createSceneResidency(RESIDENT_SCENES));
+  const [warmup] = useState(() => createShaderWarmup());
   useEffect(
     () => () => {
       clearTimeout(settle.current.timer);
@@ -318,6 +325,20 @@ export function CompositorDriver({
     else s.camera.layers.enable(HELPER_LAYER);
     const currentMs = useClockStore.getState().currentMs;
     const resolved = resolveAt(slots, currentMs);
+    const drawn = isCapturingPreview() ? [] : resolved.active.map((a) => a.index);
+    if (drawn.length > 0) {
+      const next = sceneAfter(drawn, slots.length);
+      residency(drawn, next);
+      if (next !== undefined && drawn.length === 1) warmSceneTextures(s.gl, next);
+    }
+    warmup(
+      s.gl,
+      s.scene,
+      s.camera,
+      drawn,
+      (index) =>
+        resolveFrameSceneStates(sceneStates, { active: [{ index, localMs: 0 }] }, roomTracks)?.solo,
+    );
     // Preview-only draft merge: an in-flight camera drag replaces its scene's track for this render, read imperatively (never a subscription into the render) and unreachable during export (`isExporting` above; the export loop samples only `ExportOptions.sceneDocs`).
     let tracks: readonly (SceneCameraTracks | null)[] = sceneTracks;
     const draft = useCameraEditStore.getState().draft;
@@ -491,6 +512,13 @@ export function CompositorDriver({
       sampleCamera(cameras, k),
     );
   }, 1);
+
+  // A capture draws without joining the residency, which must keep what the preview shows, so a scene only the capture drew is released straight after.
+  useFrame(() => {
+    if (!isCapturingPreview() || isExporting() || !sceneHostsCommitted(slots.length)) return;
+    const resolved = resolveAt(slots, useClockStore.getState().currentMs);
+    residency.visited(resolved.active.map((a) => a.index));
+  }, 2);
 
   /** What this preview frame shows: plain, the next step of a paused object pass, or a camera pass (`samples` undefined means the project's count). Playback blurs the camera only, at the toggle's count; paused frames wait for the playhead to rest and never blur mid-edit. */
   function previewBlur(

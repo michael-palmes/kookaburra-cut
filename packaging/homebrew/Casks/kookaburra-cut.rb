@@ -1,6 +1,6 @@
 cask "kookaburra-cut" do
-  version "0.24.0"
-  sha256 "d706b79c4c58d06ab3f4d574d575439f320cf0310d89c70676aa3627fba87bb3"
+  version "0.25.1"
+  sha256 "fa6b1549d538c6b90762fd58155b3ef6778facb0e378d38e670e5c4a8497dfc2"
 
   url "https://github.com/michael-palmes/kookaburra-cut/releases/download/v#{version}/KookaburraCut-#{version}.dmg"
   name "Kookaburra Cut"

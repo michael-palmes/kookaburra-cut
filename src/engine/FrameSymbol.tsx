@@ -1,8 +1,8 @@
-import { useTexture } from "@react-three/drei";
 import { useEffect, useLayoutEffect, useMemo } from "react";
-import { MeshBasicMaterial, SRGBColorSpace, type Texture } from "three";
+import { MeshBasicMaterial, SRGBColorSpace } from "three";
 import { CHIP_ICON_TEXTURES, type ChipIconId } from "../toolkit/frame/chipIcons";
 import type { V3 } from "../toolkit/types";
+import { useImageTexture } from "./imageTexture";
 import { useHeldLocalMs } from "./presentHold";
 import { registerPresentTiming } from "./presentTimingRegistry";
 import { useSceneContext } from "./sceneContext";
@@ -32,7 +32,7 @@ export function FrameSymbol({
     if (sceneIndex === undefined || !fades) return;
     return registerPresentTiming(sceneIndex, { kind: "decoration", toMs: to });
   }, [sceneIndex, fades, to]);
-  const texture = useTexture(CHIP_ICON_TEXTURES[id]) as Texture;
+  const texture = useImageTexture(CHIP_ICON_TEXTURES[id]);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;
