@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Present no longer stutters the first time it shows each 3D stage slide.
+  The next slide prepares its shaders while the current one holds, and
+  changing slides redraws only the slides that move.
+
 ## [0.25.1] - 2026-11-30
 
 ### Fixed
