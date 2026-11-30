@@ -135,6 +135,16 @@ describe("blendEffectParams — lerp an effect stack across a transition", () =>
     expect(blendEffectParams(A, B, 1).grain).toEqual({ intensity: 0.1 });
   });
 
+  it("fades a one-sided lens override without an intensity as off, never NaN", () => {
+    const lensOnly = { lens: { glare: 0.4 } } as EffectsConfig;
+    for (const progress of [0, 0.5, 1]) {
+      expect(blendEffectParams(lensOnly, {}, progress).lens).toEqual({ glare: 0.4, intensity: 0 });
+      expect(blendEffectParams({}, lensOnly, progress).lens).toEqual({ glare: 0.4, intensity: 0 });
+    }
+    const vignetteOnly = { vignette: { offset: 0.3 } } as EffectsConfig;
+    expect(blendEffectParams(vignetteOnly, {}, 0.5).vignette).toEqual({ offset: 0.3, darkness: 0 });
+  });
+
   it("snaps a non-numeric field (LUT url) at the midpoint while lerping its intensity", () => {
     const la: EffectsConfig = { lut: { url: "a.cube", intensity: 1 } };
     const lb: EffectsConfig = { lut: { url: "b.cube", intensity: 0 } };
