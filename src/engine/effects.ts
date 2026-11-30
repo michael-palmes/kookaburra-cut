@@ -978,3 +978,27 @@ export async function preloadEffectLuts(opts?: {
     for (const tex of textures) opts.gl.initTexture(tex);
   }
 }
+
+let previewLutLoad: Promise<void> | null = null;
+
+function storeLutUrls(): string[] {
+  const { projectDefault, overrides, sceneDefaults } = useEffectsStore.getState();
+  return collectLutUrls(projectDefault, overrides, sceneDefaults);
+}
+
+export function previewLutsReady(redraw: () => void): boolean {
+  const urls = storeLutUrls();
+  if (urls.every((url) => lutTextures.has(url))) return true;
+  if (!previewLutLoad) {
+    const key = urls.join("\n");
+    previewLutLoad = preloadEffectLuts()
+      .then(redraw, (e) => {
+        console.error("[effects] LUT unavailable for the preview:", e);
+        if (storeLutUrls().join("\n") !== key) redraw();
+      })
+      .finally(() => {
+        previewLutLoad = null;
+      });
+  }
+  return false;
+}
