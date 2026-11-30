@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Present and editor playback stay smooth on long projects. A long deck no
+  longer stalls at a few frames a second or takes seconds to change slides,
+  and a deck of 3D stage scenes no longer runs out of memory and reloads the
+  Present window part way through.
+
 ## [0.25.0] - 2026-11-26
 
 ### Added

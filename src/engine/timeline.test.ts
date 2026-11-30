@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FPS } from "./format";
-import { steppedLocalMap, steppedTimeMs } from "./timeline";
+import { SCENE_CLOCK_MARGIN_MS, sceneClockMs, steppedLocalMap, steppedTimeMs } from "./timeline";
 
 const at = (frame: number, fps = FPS) => (frame * 1000) / fps;
 
@@ -77,5 +77,33 @@ describe("steppedTimeMs", () => {
       expect(map?.(at(75 + f) - 1250)).toBeCloseTo(steppedTimeMs(at(75 + f), 1250, 12) - 1250, 9);
       expect(map?.(at(75 + f) - 1250)).toBeCloseTo(at(f - (f % 5)), 9);
     }
+  });
+});
+
+describe("sceneClockMs", () => {
+  const scene = { index: 2, startMs: 10_000, durationMs: 4_000 };
+
+  it("passes the clock through inside the window and its margin", () => {
+    for (const ms of [
+      10_000,
+      12_345.6,
+      14_000,
+      10_000 - SCENE_CLOCK_MARGIN_MS,
+      14_000 + SCENE_CLOCK_MARGIN_MS,
+    ]) {
+      expect(sceneClockMs(ms, scene, false)).toBe(ms);
+    }
+  });
+
+  it("rests a scene at the nearest edge beyond its window, so ticks there change nothing", () => {
+    const before = new Set([0, 1_000, 9_000].map((ms) => sceneClockMs(ms, scene, false)));
+    const after = new Set([15_000, 60_000, 1e9].map((ms) => sceneClockMs(ms, scene, false)));
+    expect([...before]).toEqual([10_000 - SCENE_CLOCK_MARGIN_MS]);
+    expect([...after]).toEqual([14_000 + SCENE_CLOCK_MARGIN_MS]);
+  });
+
+  it("keeps the exact clock while exporting and outside any scene", () => {
+    expect(sceneClockMs(60_000, scene, true)).toBe(60_000);
+    expect(sceneClockMs(60_000, null, false)).toBe(60_000);
   });
 });

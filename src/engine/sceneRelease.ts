@@ -48,6 +48,23 @@ export function scenesPassed(slots: readonly SceneSlot[], tMs: number): number[]
   return passed;
 }
 
+/** A preview's residency: the `keep` scenes it drew most recently hold their GPU memory, and a scene that falls out of them lets it go (releasing again only after it draws again). Call with each frame's drawn scene indices. */
+export function createSceneResidency(keep: number): (drawn: readonly number[]) => void {
+  const recent: number[] = [];
+  return (drawn) => {
+    for (const index of drawn) {
+      const at = recent.indexOf(index);
+      if (at === recent.length - 1 && at >= 0) continue;
+      if (at >= 0) recent.splice(at, 1);
+      recent.push(index);
+    }
+    while (recent.length > keep) {
+      const index = recent.shift();
+      if (index !== undefined) releaseScene(index);
+    }
+  };
+}
+
 /** Registers `release` for the enclosing scene; a no-op outside one. The latest callback runs, so it may close over render state. */
 export function useSceneRelease(release: Release): void {
   const index = useSceneContext()?.index;

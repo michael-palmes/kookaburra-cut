@@ -2,6 +2,7 @@ import { Group, SpotLight, WebGLRenderTarget } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerSceneHost, unregisterSceneHost } from "./sceneHostRegistry";
 import {
+  createSceneResidency,
   registerSceneRelease,
   releaseScene,
   scenesPassed,
@@ -92,5 +93,26 @@ describe("releaseScene", () => {
     expect(theirs).not.toHaveBeenCalled();
     unregisterSceneHost("host-7");
     unregisterSceneHost("host-8");
+  });
+});
+
+describe("createSceneResidency", () => {
+  it("keeps the scenes drawn last and lets each older one go once", () => {
+    const released: number[] = [];
+    const offs = [0, 1, 2, 3].map((i) => registerSceneRelease(20 + i, () => released.push(i)));
+    const draw = createSceneResidency(2);
+    draw([20]);
+    draw([20]);
+    draw([20, 21]);
+    expect(released).toEqual([]);
+    draw([21]);
+    draw([22]);
+    expect(released).toEqual([0]);
+    draw([22]);
+    draw([23]);
+    expect(released).toEqual([0, 1]);
+    draw([21]);
+    expect(released).toEqual([0, 1, 2]);
+    for (const off of offs) off();
   });
 });

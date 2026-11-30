@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PerspectiveCamera } from "three";
 import { applyCameraKicks } from "../engine/cameraKicks";
 import { applyCameraTrack, sampleCameraTrack } from "../engine/cameraTrack";
@@ -29,6 +29,7 @@ import {
   subscribeSceneHosts,
 } from "../engine/sceneHostRegistry";
 import { buildLightingTracks } from "../engine/sceneLighting";
+import { createSceneResidency } from "../engine/sceneRelease";
 import { buildRoomTracks } from "../engine/sceneRoom";
 import { buildSceneRenderStates, resolveFramePlans } from "../engine/sceneState";
 import {
@@ -44,6 +45,9 @@ import { type DerivedHold, derivePresentHold } from "./holdPoint";
 import { usePresentStore } from "./presentStore";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Scenes that keep their GPU memory: the one on screen and the one before it, for a transition or a step back. */
+const RESIDENT_SCENES = 2;
 
 /** End-of-deck fade length, ms. */
 const END_FADE_MS = 600;
@@ -145,6 +149,7 @@ export function PresentCompositorDriver({
   const initialJumpRef = useRef(false);
   const settleProbeRef = useRef({ holdMs: -1, sinceRawMs: 0 });
   const openedRawRef = useRef<number | null>(null);
+  const [residency] = useState(() => createSceneResidency(RESIDENT_SCENES));
 
   useFrame((s) => {
     // A frame before the hosts register draws every scene at once, and their satin floors mirror each other without end.
@@ -330,6 +335,7 @@ export function PresentCompositorDriver({
       overlays ?? undefined,
       lightingPlan,
     );
+    residency(resolved.active.map((a) => a.index));
   }, 1);
 
   return null;
