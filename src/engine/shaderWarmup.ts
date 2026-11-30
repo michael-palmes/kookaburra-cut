@@ -78,7 +78,7 @@ export function compileSceneShaders(
   return (gl.info.programs ?? []).filter((p) => !known.has(p)) as Program[];
 }
 
-/** A preview's shader warm-up: once one scene has held the screen alone for `steadyFrames` frames, the scene after it compiles its programs, each host once, so its first frame never stalls on them. Exports never warm. Call after each frame's render with the scenes it drew. */
+/** A preview's shader warm-up: once one scene has held the screen alone for `steadyFrames` frames, the scene after it compiles its programs, each host once, so its first frame never stalls on them. Exports never warm. Call once a frame with the scenes it draws. */
 export function createShaderWarmup(
   steadyFrames = WARM_STEADY_FRAMES,
 ): (
