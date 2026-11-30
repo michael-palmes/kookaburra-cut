@@ -15,7 +15,7 @@ import {
   STAGE_MEDIA_SIZE_RANGE,
 } from "../../toolkit/media/imageGizmoCommit";
 import { ColourPicker } from "../colour/ColourPicker";
-import { DebouncedRange } from "../TextAnimationPicker";
+import { DebouncedRange } from "../DebouncedRange";
 import { MediaSourceGroup } from "./MediaSourceGroup";
 import { MotionBlurOverrideRow } from "./MotionBlurFields";
 import {

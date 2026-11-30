@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { DebouncedRange } from "../TextAnimationPicker";
+import { DebouncedRange } from "../DebouncedRange";
 import { segmentedKeyTarget } from "./rows";
 
 export interface BgTypeStripOption<T extends string> {
