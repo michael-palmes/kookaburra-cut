@@ -72,7 +72,7 @@ import { beginSupersample, endSupersample } from "./supersample";
 
 const SETTLE_MS = 150;
 
-/** Scenes the editor keeps GPU memory for: the ones it drew last, so a scrub back is instant and a long project never holds every stage at once. */
+/** Scenes the editor keeps GPU memory for: the last ones it drew, so a long project never holds every stage at once. */
 const RESIDENT_SCENES = 3;
 
 const bufferSize = new Vector2();
@@ -323,7 +323,7 @@ export function CompositorDriver({
     else s.camera.layers.enable(HELPER_LAYER);
     const currentMs = useClockStore.getState().currentMs;
     const resolved = resolveAt(slots, currentMs);
-    residency(resolved.active.map((a) => a.index));
+    if (!isCapturingPreview()) residency(resolved.active.map((a) => a.index));
     // Preview-only draft merge: an in-flight camera drag replaces its scene's track for this render, read imperatively (never a subscription into the render) and unreachable during export (`isExporting` above; the export loop samples only `ExportOptions.sceneDocs`).
     let tracks: readonly (SceneCameraTracks | null)[] = sceneTracks;
     const draft = useCameraEditStore.getState().draft;
