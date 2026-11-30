@@ -538,6 +538,16 @@ describe("template manifest version 2", () => {
     expect(messages).toEqual(["preview.poster: must be a still slot, 0 to 3"]);
   });
 
+  it("rejects a poster past the last still slot", () => {
+    const parsed = templateManifestSchema.safeParse(
+      v2Manifest({ preview: { poster: TEMPLATE_PREVIEW_COUNT, frames: [0, 0, 0, 0] } }),
+    );
+    const messages = parsed.success
+      ? []
+      : parsed.error.issues.map((i) => `${i.path}: ${i.message}`);
+    expect(messages).toEqual(["preview.poster: must be a still slot, 0 to 3"]);
+  });
+
   it("keeps the version 1 ids out of a version 2 manifest", () => {
     expect(issuePaths(v2Manifest({ category: "app-updates" }))).toEqual(["category"]);
   });
