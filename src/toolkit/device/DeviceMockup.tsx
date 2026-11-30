@@ -1,6 +1,7 @@
-import { useGLTF, useTexture } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
 import { useMemo } from "react";
 import { Box3, type Material, type Mesh, MeshBasicMaterial, type Object3D, Vector3 } from "three";
+import { useImageSource } from "../../engine/imageTexture";
 import { useTimeline } from "../../engine/timeline";
 import { useProjectAssetUrl } from "../../engine/useProjectAssetUrl";
 import { useStudioEnvironment } from "../lighting/studioEnvironment";
@@ -57,7 +58,7 @@ function DeviceMockupLoaded(props: DeviceMockupProps & { screenUrl: string }) {
 
   const { localMs } = useTimeline();
   const { scene } = useGLTF(DEVICE_MODELS[model]);
-  const loaded = useTexture(screenUrl);
+  const loaded = useImageSource(screenUrl);
   const screenTex = useScreenImageTexture(loaded);
 
   // Clone once per (model, texture) since drei's useGLTF cache is shared: hide the studio backdrop, swap the display mesh to an unlit material showing the screen, then recentre + auto-fit to a fixed world height.

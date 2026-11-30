@@ -1,4 +1,3 @@
-import { useTexture } from "@react-three/drei";
 import {
   useCallback,
   useContext,
@@ -32,6 +31,7 @@ import { useClockStore } from "../../engine/clock";
 import { encodesSrgbOnStore } from "../../engine/displayTarget";
 import { isExporting } from "../../engine/exportState";
 import { useFormat } from "../../engine/format";
+import { useImageSource, useSceneTextures } from "../../engine/imageTexture";
 import { SceneDocContext } from "../../engine/sceneContext";
 import { MotionBlurContext } from "../../engine/timeline";
 import { useProjectAssetUrl } from "../../engine/useProjectAssetUrl";
@@ -228,6 +228,7 @@ function FixedImageMesh({
     return t;
   }, [source]);
   useLayoutEffect(() => () => texture.dispose(), [texture]);
+  useSceneTextures(texture);
   const img = source.image as { width: number; height: number } | undefined;
   const crop = useMemo(
     () => (img ? fixedCoverCrop(img.width / img.height, aspect) : FULL_WINDOW),
@@ -268,7 +269,7 @@ function FixedImageLoaded({
   url: string;
   spec: Extract<ThemeBackground, { type: "image" }>;
 }) {
-  const texture = useTexture(url) as Texture;
+  const texture = useImageSource(url);
   return <FixedImageMesh source={texture} spec={spec} />;
 }
 

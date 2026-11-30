@@ -29,7 +29,7 @@ import {
   subscribeSceneHosts,
 } from "../engine/sceneHostRegistry";
 import { buildLightingTracks } from "../engine/sceneLighting";
-import { createSceneResidency } from "../engine/sceneRelease";
+import { createSceneResidency, sceneAfter, warmSceneTextures } from "../engine/sceneRelease";
 import { buildRoomTracks } from "../engine/sceneRoom";
 import { buildSceneRenderStates, resolveFramePlans } from "../engine/sceneState";
 import {
@@ -335,7 +335,10 @@ export function PresentCompositorDriver({
       overlays ?? undefined,
       lightingPlan,
     );
-    residency(resolved.active.map((a) => a.index));
+    const drawn = resolved.active.map((a) => a.index);
+    const next = sceneAfter(drawn, slots.length);
+    residency(drawn, next);
+    if (next !== undefined && drawn.length === 1) warmSceneTextures(s.gl, next);
   }, 1);
 
   return null;

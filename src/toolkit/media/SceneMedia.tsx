@@ -1,4 +1,3 @@
-import { useTexture } from "@react-three/drei";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   DoubleSide,
@@ -19,6 +18,7 @@ import { useFormat } from "../../engine/format";
 import { frameLayerRenderOrder } from "../../engine/frameLayerOrder";
 import { useGizmoSectionOpen } from "../../engine/gizmoSections";
 import { useImageOverlayPreview, useImageStagePreview } from "../../engine/imageEditStore";
+import { useImageTexture } from "../../engine/imageTexture";
 import { motionBlurScale } from "../../engine/motionBlur";
 import { SceneDocContext, useSceneContext } from "../../engine/sceneContext";
 import { useSceneMedia } from "../../engine/sceneDoc";
@@ -262,7 +262,7 @@ function useSceneImageUrl(src: string | null): string | null {
 }
 
 function useColourTexture(url: string): Texture {
-  const texture = useTexture(url) as Texture;
+  const texture = useImageTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;

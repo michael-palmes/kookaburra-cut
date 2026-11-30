@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Long projects use less memory in the editor and Present. A scene's images
+  now go to the graphics card when the scene first plays and leave once you
+  have moved on, so a long deck no longer holds every image from the start.
+
 ## [0.25.1] - 2026-11-30
 
 ### Fixed

@@ -1,4 +1,3 @@
-import { useTexture } from "@react-three/drei";
 import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Color,
@@ -14,6 +13,7 @@ import { useAssetRevisions } from "../../engine/assetRevisions";
 import { useClipTexture } from "../../engine/clipTexture";
 import { useFormat } from "../../engine/format";
 import { registerGizmoTarget, unregisterGizmoTarget } from "../../engine/gizmoTargetRegistry";
+import { useImageTexture } from "../../engine/imageTexture";
 import { useLayeredScreenshotDraft } from "../../engine/layeredScreenshotEditStore";
 import {
   fitStackScale,
@@ -415,7 +415,7 @@ function StackRenderer({
     return out;
   }, [layers, projectId, revisions]);
 
-  const textures = useTexture(images.map((i) => i.url)) as Texture[];
+  const textures = useImageTexture(images.map((i) => i.url));
   useLayoutEffect(() => {
     for (const texture of textures) {
       texture.colorSpace = SRGBColorSpace;

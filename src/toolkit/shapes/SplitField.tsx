@@ -1,4 +1,3 @@
-import { useTexture } from "@react-three/drei";
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   type BufferAttribute,
@@ -6,11 +5,11 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   SRGBColorSpace,
-  type Texture,
 } from "three";
 import { registerClip } from "../../engine/clips";
 import { useClipTexture } from "../../engine/clipTexture";
 import { frameAtDepth, useFormat } from "../../engine/format";
+import { useImageTexture } from "../../engine/imageTexture";
 import { registerPresentTiming } from "../../engine/presentTimingRegistry";
 import { assertProjectRelative } from "../../engine/project";
 import { ProjectIdContext, SceneDocContext, useSceneContext } from "../../engine/sceneContext";
@@ -118,7 +117,7 @@ function ColourTile({ draw }: { draw: TileDraw }) {
 }
 
 function LoadedImageTile({ draw, url }: { draw: TileDraw; url: string }) {
-  const texture = useTexture(url) as Texture;
+  const texture = useImageTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;

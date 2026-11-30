@@ -27,6 +27,7 @@ import { assertContextHeld } from "./readback";
 import { hasSceneCameraTracks } from "./sceneCamera";
 import { resolveCompareFrame } from "./sceneCompare";
 import { getSceneHosts } from "./sceneHostRegistry";
+import { snapshotTextureResidency } from "./sceneRelease";
 import { largestSceneText, useSceneTextRegistry } from "./sceneTextRegistry";
 import { sceneTitle } from "./sceneTitle";
 import type { StageExportOptions } from "./stageProtocol";
@@ -172,11 +173,13 @@ export async function beginStillsRun(
   const cam = camera as PerspectiveCamera;
   const prevAspect = cam.isPerspectiveCamera ? cam.aspect : 0;
   const prevHelperLayer = cam.layers.isEnabled(HELPER_LAYER);
+  const restoreTextureResidency = snapshotTextureResidency();
   setExporting(true);
   const end = () => {
     // Holds first: the preview resumes when the export hold drops, and must never draw a held scene.
     clearSceneHolds();
     setExporting(false);
+    restoreTextureResidency();
     setClipLane(everydayClipLane());
     gl.setPixelRatio(prevPixelRatio);
     gl.setSize(prevSize.x, prevSize.y, false);

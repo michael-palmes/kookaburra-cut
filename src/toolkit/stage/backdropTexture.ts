@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo } from "react";
 import { SRGBColorSpace, type Texture } from "three";
+import { useSceneTextures } from "../../engine/imageTexture";
 
 /** A world-space image backdrop's private sRGB copy of a loaded image. The cover crop below is a TEXTURE-level transform, and drei's `useTexture` cache is keyed by URL and app-wide, so writing `repeat`/`offset` on the loaded texture would crop the same file in every other consumer (SceneImage, ImageCard, LayeredScreenshot, device screens). The clone shares the decoded image, so there is no second fetch or decode, and it starts from an identity UV transform so whatever mounted first can never ride in. Mirrors `toolkit/device/screenTexture.ts`. */
 export function backdropImageTexture(source: Texture): Texture {
@@ -27,5 +28,6 @@ export function backdropCoverCrop(
 export function useBackdropImageTexture(source: Texture): Texture {
   const texture = useMemo(() => backdropImageTexture(source), [source]);
   useLayoutEffect(() => () => texture.dispose(), [texture]);
+  useSceneTextures(texture);
   return texture;
 }
