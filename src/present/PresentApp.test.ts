@@ -18,9 +18,10 @@ describe("Present lighting scope", () => {
     const scopeStart = source.indexOf(
       "<ProjectLightingContext.Provider value={project.projectLighting ?? null}>",
     );
-    const sceneHost = source.indexOf("<SceneHost", scopeStart);
+    const sceneHost = source.indexOf("<PresentScene", scopeStart);
     const scopeEnd = source.indexOf("</ProjectLightingContext.Provider>", sceneHost);
 
+    expect(source).toMatch(/const PresentScene = memo\(function PresentScene[\s\S]*?<SceneHost/);
     expect(scopeStart).toBeGreaterThan(-1);
     expect(sceneHost).toBeGreaterThan(scopeStart);
     expect(scopeEnd).toBeGreaterThan(sceneHost);
@@ -29,7 +30,7 @@ describe("Present lighting scope", () => {
   it("provides the project's music to every scene host", () => {
     expect(source).toMatch(/useMemo\(\(\) => projectMusicValue\(project\), \[project\]\)/);
     const scopeStart = source.indexOf("<ProjectMusicContext.Provider value={musicValue}>");
-    const sceneHost = source.indexOf("<SceneHost", scopeStart);
+    const sceneHost = source.indexOf("<PresentScene", scopeStart);
     const persistent = source.indexOf("<PersistentLayer", scopeStart);
     const scopeEnd = source.indexOf("</ProjectMusicContext.Provider>", sceneHost);
 

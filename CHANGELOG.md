@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Long projects use less memory in the editor and Present. A scene's images
   now go to the graphics card when the scene first plays and leave once you
   have moved on, so a long deck no longer holds every image from the start.
+- Present no longer stutters the first time it shows each 3D stage slide.
+  The next slide prepares its shaders while the current one holds, and
+  changing slides redraws only the slides that move.
 
 ## [0.25.1] - 2026-11-30
 

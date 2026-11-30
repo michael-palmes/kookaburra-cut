@@ -411,3 +411,16 @@ intuition before the probe settled it).
   380 MB across the deck, about 0.5 GB off each WebContent, bytes unchanged.
   A capture the residency skips (the Scene tab's thumbnail, the only draw
   while Present covers the editor) now lets its scene go too.
+- **Fourteenth measured impactor (2026-11-30): shaders compiled on a
+  scene's first draw.** Each lit stage scene's lights give its materials
+  programs of their own, so the first visit to each slide of a long deck
+  compiled 10 to 28 of them in the frame it appeared: an 82 to 252 ms
+  stall. Present and editor playback now compile the next scene's programs
+  once the current one has held alone for 30 frames, under its own lights
+  and environment, for the canvas and a linear target (`shaderWarmup.ts`:
+  parallel compiles, 1 to 10 ms of main thread), then read each one back
+  when it is ready, so slides enter with no new programs. Present also
+  memoises each scene's host, so a deck change re-renders the scenes it
+  moved, not all 67 (20 to 30 ms to under 8). Entry frames now peak at 37
+  to 78 ms; what is left is the scene's first draw on the GPU: its shadow
+  maps (13 to 16 ms) and floor mirror (9 to 54 ms). Exports never warm.

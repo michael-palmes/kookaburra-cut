@@ -51,8 +51,9 @@ import { getSceneHosts, sceneHostsCommitted, subscribeSceneHosts } from "./scene
 import { buildCompareBLightingTracks, buildLightingTracks } from "./sceneLighting";
 import { createSceneResidency, sceneAfter, warmSceneTextures } from "./sceneRelease";
 import { buildRoomTracks } from "./sceneRoom";
-import { buildSceneRenderStates, resolveFramePlans } from "./sceneState";
+import { buildSceneRenderStates, resolveFramePlans, resolveFrameSceneStates } from "./sceneState";
 import { resolveAt, type SceneSlot } from "./sceneTimeline";
+import { createShaderWarmup } from "./shaderWarmup";
 import {
   accumulateFrame,
   type ShutterAccumulator,
@@ -175,6 +176,7 @@ export function CompositorDriver({
   const settle = useRef({ timer: 0, fired: false });
   const progress = useRef<PreviewProgress | null>(null);
   const [residency] = useState(() => createSceneResidency(RESIDENT_SCENES));
+  const [warmup] = useState(() => createShaderWarmup());
   useEffect(
     () => () => {
       clearTimeout(settle.current.timer);
@@ -323,12 +325,20 @@ export function CompositorDriver({
     else s.camera.layers.enable(HELPER_LAYER);
     const currentMs = useClockStore.getState().currentMs;
     const resolved = resolveAt(slots, currentMs);
-    if (!isCapturingPreview()) {
-      const drawn = resolved.active.map((a) => a.index);
+    const drawn = isCapturingPreview() ? [] : resolved.active.map((a) => a.index);
+    if (drawn.length > 0) {
       const next = sceneAfter(drawn, slots.length);
       residency(drawn, next);
       if (next !== undefined && drawn.length === 1) warmSceneTextures(s.gl, next);
     }
+    warmup(
+      s.gl,
+      s.scene,
+      s.camera,
+      drawn,
+      (index) =>
+        resolveFrameSceneStates(sceneStates, { active: [{ index, localMs: 0 }] }, roomTracks)?.solo,
+    );
     // Preview-only draft merge: an in-flight camera drag replaces its scene's track for this render, read imperatively (never a subscription into the render) and unreachable during export (`isExporting` above; the export loop samples only `ExportOptions.sceneDocs`).
     let tracks: readonly (SceneCameraTracks | null)[] = sceneTracks;
     const draft = useCameraEditStore.getState().draft;

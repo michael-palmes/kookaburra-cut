@@ -31,7 +31,11 @@ import {
 import { buildLightingTracks } from "../engine/sceneLighting";
 import { createSceneResidency, sceneAfter, warmSceneTextures } from "../engine/sceneRelease";
 import { buildRoomTracks } from "../engine/sceneRoom";
-import { buildSceneRenderStates, resolveFramePlans } from "../engine/sceneState";
+import {
+  buildSceneRenderStates,
+  resolveFramePlans,
+  resolveFrameSceneStates,
+} from "../engine/sceneState";
 import {
   applyTransitionEase,
   defaultDirection,
@@ -39,6 +43,7 @@ import {
   resolveAt,
   resolveTransitionParams,
 } from "../engine/sceneTimeline";
+import { createShaderWarmup } from "../engine/shaderWarmup";
 import { useSceneStageFloors } from "../engine/stageRegistry";
 import { sampleLoopedSceneCamera, sampleLoopedSceneRig } from "./cameraLoop";
 import { type DerivedHold, derivePresentHold } from "./holdPoint";
@@ -150,6 +155,7 @@ export function PresentCompositorDriver({
   const settleProbeRef = useRef({ holdMs: -1, sinceRawMs: 0 });
   const openedRawRef = useRef<number | null>(null);
   const [residency] = useState(() => createSceneResidency(RESIDENT_SCENES));
+  const [warmup] = useState(() => createShaderWarmup());
 
   useFrame((s) => {
     // A frame before the hosts register draws every scene at once, and their satin floors mirror each other without end.
@@ -339,6 +345,15 @@ export function PresentCompositorDriver({
     const next = sceneAfter(drawn, slots.length);
     residency(drawn, next);
     if (next !== undefined && drawn.length === 1) warmSceneTextures(s.gl, next);
+    // A slide warms the next while it holds, never during its own intro.
+    warmup(
+      s.gl,
+      s.scene,
+      s.camera,
+      mode === "video" || deck.phase === "holding" ? drawn : [],
+      (index) =>
+        resolveFrameSceneStates(sceneStates, { active: [{ index, localMs: 0 }] }, roomTracks)?.solo,
+    );
   }, 1);
 
   return null;
