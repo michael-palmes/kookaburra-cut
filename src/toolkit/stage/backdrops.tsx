@@ -1,4 +1,3 @@
-import { useTexture } from "@react-three/drei";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   BufferAttribute,
@@ -14,6 +13,7 @@ import {
   type Texture,
   TextureLoader,
 } from "three";
+import { useImageSource } from "../../engine/imageTexture";
 import { useProjectAssetUrl } from "../../engine/useProjectAssetUrl";
 import { useTheme } from "../../theme";
 import { hexToOklch, mixOklch, type Oklch, oklchToBytes } from "../../theme/oklch";
@@ -409,7 +409,7 @@ function ImagePlaneLoaded({
   spec: Extract<ThemeBackdrop, { type: "image" }>;
   shadow?: ThemeShadowSpec;
 }) {
-  const texture = useTexture(url) as Texture;
+  const texture = useImageSource(url);
   return <ImagePlaneMesh texture={texture} spec={spec} shadow={shadow} />;
 }
 

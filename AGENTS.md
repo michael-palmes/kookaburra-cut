@@ -401,3 +401,13 @@ intuition before the probe settled it).
   editor also let a stage scene's mirror, shadows and screens go once others
   have drawn since (`createSceneResidency`), so a deck of satin floors no
   longer gains about 0.5 GB a 4K slide until WebKit reloads the window.
+- **Thirteenth measured impactor (2026-11-30): every scene's images on the
+  GPU from load.** drei's `useTexture` uploads on mount and every scene mounts
+  at load, so a 67-scene deck held 760 MB of image textures (4K backgrounds
+  and screenshots, 38 to 53 MB each) in both the editor and Present from the
+  first frame. A scene's images now upload on its first draw, the next
+  scene's one a frame ahead (`useImageTexture`, `useSceneTextures`,
+  `warmSceneTextures`), and go with the residency: 12 MB at load, 150 to
+  380 MB across the deck, about 0.5 GB off each WebContent, bytes unchanged.
+  A capture the residency skips (the Scene tab's thumbnail, the only draw
+  while Present covers the editor) now lets its scene go too.

@@ -1,13 +1,5 @@
-import { useTexture } from "@react-three/drei";
 import { useLayoutEffect, useMemo } from "react";
-import {
-  DataTexture,
-  MeshBasicMaterial,
-  ShaderMaterial,
-  SRGBColorSpace,
-  type Texture,
-  Vector2,
-} from "three";
+import { DataTexture, MeshBasicMaterial, ShaderMaterial, SRGBColorSpace, Vector2 } from "three";
 import { useTheme } from "../theme";
 import { AssetBoundary } from "../toolkit/media/AssetBoundary";
 import {
@@ -18,6 +10,7 @@ import {
 } from "../toolkit/media/LayeredScreenshot";
 import { AnimatedHeadline } from "../toolkit/text/AnimatedHeadline";
 import { useFormat } from "./format";
+import { useImageTexture } from "./imageTexture";
 import { useSceneDoc } from "./sceneDoc";
 import {
   type ResolvedSceneTerminal,
@@ -150,7 +143,7 @@ function SnapshotImage({
   layout: SceneTerminalFrameLayout;
   renderOrder: number;
 }) {
-  const texture = useTexture(url) as Texture;
+  const texture = useImageTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;

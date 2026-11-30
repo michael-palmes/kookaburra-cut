@@ -1,4 +1,4 @@
-import { useGLTF, useTexture } from "@react-three/drei";
+import { useGLTF } from "@react-three/drei";
 import {
   type MutableRefObject,
   type ReactNode,
@@ -44,6 +44,7 @@ import {
 } from "../../engine/foldTransition";
 import { FPS, useFormat } from "../../engine/format";
 import { useGizmoSectionOpen } from "../../engine/gizmoSections";
+import { useImageSource } from "../../engine/imageTexture";
 import { type MotionBlurOverride, motionBlurScale } from "../../engine/motionBlur";
 import { presentSlideshowActive } from "../../engine/presentMode";
 import { registerPresentTiming } from "../../engine/presentTimingRegistry";
@@ -453,7 +454,7 @@ function ScreenImageLoaded(props: {
   levelRef: MutableRefObject<number>;
 }) {
   const { url, material, screens, screenAspect, turns, levelRef } = props;
-  const loaded = useTexture(url);
+  const loaded = useImageSource(url);
   const tex = useScreenImageTexture(loaded);
 
   useLayoutEffect(() => {

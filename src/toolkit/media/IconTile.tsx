@@ -1,6 +1,6 @@
-import { useTexture } from "@react-three/drei";
 import { useEffect, useLayoutEffect, useMemo } from "react";
-import { type BufferGeometry, SRGBColorSpace, type Texture } from "three";
+import { type BufferGeometry, SRGBColorSpace } from "three";
+import { useImageTexture } from "../../engine/imageTexture";
 import { useProjectAssetUrl } from "../../engine/useProjectAssetUrl";
 import { slabGeometry } from "../shapes/slabGeometry";
 import type { ExtrudedFinish } from "../text3d/ExtrudedText";
@@ -73,7 +73,7 @@ function LoadedIconTile({
   finish,
   shadow = false,
 }: IconTileProps & { url: string }) {
-  const texture = useTexture(url) as Texture;
+  const texture = useImageTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;
