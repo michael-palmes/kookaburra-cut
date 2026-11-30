@@ -64,7 +64,12 @@ import { collectSceneDocFontRefs } from "./sceneDocSchema";
 import { getSceneHosts } from "./sceneHostRegistry";
 import { resolveSceneDocMedia } from "./sceneMedia";
 import { mosaicTileKind } from "./sceneMosaic";
-import { releaseScene, scenesPassed } from "./sceneRelease";
+import {
+  keepSceneTextures,
+  releaseScene,
+  scenesPassed,
+  snapshotTextureResidency,
+} from "./sceneRelease";
 import { resolveAt } from "./sceneTimeline";
 import type { StageExportOptions } from "./stageProtocol";
 import { clipSourceKey } from "./stageRealm";
@@ -286,7 +291,9 @@ export function snapshotPreviewState(gl: WebGLRenderer, camera: Camera): () => n
   const prevClockMs = useClockStore.getState().currentMs;
   const prevAspect = cam.isPerspectiveCamera ? cam.aspect : 0;
   const prevHelperLayer = cam.layers.isEnabled(HELPER_LAYER);
+  const restoreTextureResidency = snapshotTextureResidency();
   return () => {
+    restoreTextureResidency();
     setClipLane(everydayClipLane());
     gl.setPixelRatio(prevPixelRatio);
     gl.setSize(prevSize.x, prevSize.y, false);
@@ -401,6 +408,7 @@ export async function renderExportFrame(
   if (buffer && buffer.byteLength === bytes) rig.rgba = new Uint8Array(buffer);
   else if (frame > 0 || rig.rgba.byteLength !== bytes) rig.rgba = new Uint8Array(bytes);
   const resolved = frame === 0 && poster ? poster.resolved : resolveAt(opts.slots, tMs);
+  for (const active of resolved.active) keepSceneTextures(active.index);
   // After the poster, frames only step forward, so a scene that has ended is never drawn again this run.
   if (!(frame === 0 && poster)) {
     for (const index of scenesPassed(opts.slots, tMs)) {

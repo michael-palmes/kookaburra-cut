@@ -49,7 +49,7 @@ import { compareSpecOf, resolveCompareFrame } from "./sceneCompare";
 import type { SceneDoc } from "./sceneDocSchema";
 import { getSceneHosts, sceneHostsCommitted, subscribeSceneHosts } from "./sceneHostRegistry";
 import { buildCompareBLightingTracks, buildLightingTracks } from "./sceneLighting";
-import { createSceneResidency } from "./sceneRelease";
+import { createSceneResidency, sceneAfter, warmSceneTextures } from "./sceneRelease";
 import { buildRoomTracks } from "./sceneRoom";
 import { buildSceneRenderStates, resolveFramePlans, resolveFrameSceneStates } from "./sceneState";
 import { resolveAt, type SceneSlot } from "./sceneTimeline";
@@ -326,7 +326,11 @@ export function CompositorDriver({
     const currentMs = useClockStore.getState().currentMs;
     const resolved = resolveAt(slots, currentMs);
     const drawn = isCapturingPreview() ? [] : resolved.active.map((a) => a.index);
-    residency(drawn);
+    if (drawn.length > 0) {
+      const next = sceneAfter(drawn, slots.length);
+      residency(drawn, next);
+      if (next !== undefined && drawn.length === 1) warmSceneTextures(s.gl, next);
+    }
     warmup(
       s.gl,
       s.scene,
@@ -508,6 +512,13 @@ export function CompositorDriver({
       sampleCamera(cameras, k),
     );
   }, 1);
+
+  // A capture draws without joining the residency, which must keep what the preview shows, so a scene only the capture drew is released straight after.
+  useFrame(() => {
+    if (!isCapturingPreview() || isExporting() || !sceneHostsCommitted(slots.length)) return;
+    const resolved = resolveAt(slots, useClockStore.getState().currentMs);
+    residency.visited(resolved.active.map((a) => a.index));
+  }, 2);
 
   /** What this preview frame shows: plain, the next step of a paused object pass, or a camera pass (`samples` undefined means the project's count). Playback blurs the camera only, at the toggle's count; paused frames wait for the playhead to rest and never blur mid-edit. */
   function previewBlur(

@@ -1,6 +1,6 @@
-import { useTexture } from "@react-three/drei";
 import { useContext, useLayoutEffect, useMemo } from "react";
-import { Color, MeshBasicMaterial, SRGBColorSpace, type Texture, Vector2, Vector4 } from "three";
+import { Color, MeshBasicMaterial, SRGBColorSpace, Vector2, Vector4 } from "three";
+import { useImageTexture } from "../../engine/imageTexture";
 import { resolveTokenFill } from "../../engine/textStyleResolve";
 import { useTimeline } from "../../engine/timeline";
 import { useProjectAssetUrl } from "../../engine/useProjectAssetUrl";
@@ -230,7 +230,7 @@ function LoadedImageCard({
   const { localMs } = useTimeline();
   const theme = useTheme();
   const group = useContext(GroupAnimationContext);
-  const texture = useTexture(url) as Texture;
+  const texture = useImageTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;

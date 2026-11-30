@@ -1,6 +1,5 @@
-import { useTexture } from "@react-three/drei";
 import { useEffect, useLayoutEffect, useMemo } from "react";
-import { MeshBasicMaterial, SRGBColorSpace, type Texture } from "three";
+import { MeshBasicMaterial, SRGBColorSpace } from "three";
 import { parseFontString } from "../theme/fontRef";
 import { isTextDecoration } from "../toolkit/frame/icon";
 import type { FrameDecorationSpec } from "../toolkit/frame/types";
@@ -8,6 +7,7 @@ import { AssetBoundary } from "../toolkit/media/AssetBoundary";
 import { AnimatedHeadline } from "../toolkit/text/AnimatedHeadline";
 import type { FormatInfo } from "../toolkit/types";
 import { frameLayerRenderOrder } from "./frameLayerOrder";
+import { useImageTexture } from "./imageTexture";
 import { useHeldLocalMs } from "./presentHold";
 import { registerPresentTiming } from "./presentTimingRegistry";
 import { useSceneContext } from "./sceneContext";
@@ -108,7 +108,7 @@ function LoadedDecoration({
     if (sceneIndex === undefined || fadeToMs === null) return;
     return registerPresentTiming(sceneIndex, { kind: "decoration", toMs: fadeToMs });
   }, [sceneIndex, fadeToMs]);
-  const texture = useTexture(url) as Texture;
+  const texture = useImageTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;

@@ -29,7 +29,7 @@ import {
   subscribeSceneHosts,
 } from "../engine/sceneHostRegistry";
 import { buildLightingTracks } from "../engine/sceneLighting";
-import { createSceneResidency } from "../engine/sceneRelease";
+import { createSceneResidency, sceneAfter, warmSceneTextures } from "../engine/sceneRelease";
 import { buildRoomTracks } from "../engine/sceneRoom";
 import {
   buildSceneRenderStates,
@@ -342,7 +342,9 @@ export function PresentCompositorDriver({
       lightingPlan,
     );
     const drawn = resolved.active.map((a) => a.index);
-    residency(drawn);
+    const next = sceneAfter(drawn, slots.length);
+    residency(drawn, next);
+    if (next !== undefined && drawn.length === 1) warmSceneTextures(s.gl, next);
     // A slide warms the next while it holds, never during its own intro.
     warmup(
       s.gl,
