@@ -82,7 +82,7 @@ vi.mock("../colour/ColourPicker", () => ({
   ),
 }));
 
-vi.mock("../TextAnimationPicker", () => ({
+vi.mock("../DebouncedRange", () => ({
   DebouncedRange: (props: CapturedRangeProps) => {
     captures.ranges.push(props);
     return <div data-range={props.label}>{props.label}</div>;

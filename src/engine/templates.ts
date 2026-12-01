@@ -398,14 +398,15 @@ function validateManifest(raw: unknown): TemplateManifestResult {
   if (!isRecord(raw.preview)) {
     issues.push({ path: "preview", message: "must be an object" });
   } else {
-    if (!isIndex(raw.preview.poster)) {
+    const posterOk = isIndex(raw.preview.poster) && raw.preview.poster < TEMPLATE_PREVIEW_COUNT;
+    if (!posterOk) {
       issues.push({
         path: "preview.poster",
         message: `must be a still slot, 0 to ${TEMPLATE_PREVIEW_COUNT - 1}`,
       });
     }
     preview = {
-      poster: isIndex(raw.preview.poster) ? raw.preview.poster : 0,
+      poster: posterOk ? (raw.preview.poster as number) : 0,
       frames: previewFrames(raw.preview.frames, issues),
     };
     if (v2 && raw.preview.loop !== undefined) {

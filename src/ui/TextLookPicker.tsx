@@ -3,8 +3,8 @@ import { optionPreviewClip, optionPreviewStill } from "../engine/optionPreviews"
 import type { TextLookSpec, Theme } from "../theme/tokens";
 import type { TextLookName } from "../toolkit/text/looks";
 import { ColourPicker } from "./colour/ColourPicker";
+import { DebouncedRange } from "./DebouncedRange";
 import { OptionCard } from "./OptionCard";
-import { DebouncedRange } from "./TextAnimationPicker";
 import {
   darkenedStopB,
   defaultLookDraft,

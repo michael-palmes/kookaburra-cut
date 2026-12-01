@@ -50,11 +50,11 @@ import type { DevicePlacement } from "../../toolkit/device/Device";
 import type { V3 } from "../../toolkit/types";
 import { closeChartDataModal, openChartDataModal } from "../chartDataModalStore";
 import { ColourPicker } from "../colour/ColourPicker";
+import { DebouncedRange } from "../DebouncedRange";
 import { FontPicker } from "../FontPicker";
 import { CHART_TYPE_IDS, CHART_TYPE_LABELS } from "../inspectorOptions";
 import type { ChartInspectorScreen } from "../inspectorTitles";
 import { OptionCard } from "../OptionCard";
-import { DebouncedRange } from "../TextAnimationPicker";
 import { MotionBlurOverrideRow } from "./MotionBlurFields";
 import {
   ActionRow,

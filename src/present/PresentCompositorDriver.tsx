@@ -5,6 +5,7 @@ import { applyCameraKicks } from "../engine/cameraKicks";
 import { applyCameraTrack, sampleCameraTrack } from "../engine/cameraTrack";
 import { useClockStore } from "../engine/clock";
 import { renderComposited } from "../engine/compositor";
+import { previewLutsReady } from "../engine/effects";
 import {
   collectEnvironmentSources,
   collectMirrorRequestsWithCompare,
@@ -160,6 +161,7 @@ export function PresentCompositorDriver({
   useFrame((s) => {
     // A frame before the hosts register draws every scene at once, and their satin floors mirror each other without end.
     if (!sceneHostsCommitted(project.slots.length)) return;
+    if (!previewLutsReady(() => s.invalidate())) return;
     const clockMs = useClockStore.getState().currentMs;
     const store = usePresentStore.getState();
     const { deck, anchors } = store;

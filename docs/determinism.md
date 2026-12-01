@@ -37,7 +37,7 @@ GPU/driver, not across fleets.)
 | **Awaiting troika `sync(cb)` naively**: troika has no `isTroikaText` mesh flag (matching on one awaits nothing), silently DROPS the callback when `_needsSync` is false (including mid-typeset), and only kicks changed text in `onBeforeRender` (one frame late) | `awaitTextSync` matches troika's `Text` by class (its `material` is an `[outline, main]` array for outlined text: neon, whole-block blur-in), kicks a pending typeset itself pre-render, awaits quiescence via the `synccomplete` event, and fails the run, naming the text, if a typeset never lands. |
 | A mid-run window resize retriggering r3f's size handling (corrupts the export's fixed drawing buffer for every remaining frame) | The frame loop re-asserts the export size/camera aspect if drifted, after the awaits and immediately before the (synchronous) render + readback. |
 | Non-preloaded textures/assets | Await all asset loads before frame 0. |
-| **Rendering into a plain render target** (2026-10-19): three r185 tone-maps, encodes sRGB in-shader and converts the clear colour only for the canvas or an `isXRRenderTarget` target, so `toneMapped` materials land raw in a plain one, and hardware `SRGB8_ALPHA8` storage then blends and resolves MSAA in linear light. Transition frames showed raw-colour, bolder text; comparison and framed scenes were never tone-mapped, and a comparison inside a transition was encoded twice. | Every SDR compositor target is a display target (`engine/displayTarget.ts`: the XR flag plus `RGBA8` storage), and its samplers read raw; `displayTarget.test.ts` pins three's gate and every SDR sampler. On any three upgrade, re-check each `isXRRenderTarget` read in three's WebGL renderer (`node_modules/three/src/renderers` outside `common/`, `webgpu/`, `webgl-fallback/` and `webxr/`: six in r185 and r186, `shaders/UniformsUtils.js` among them) and eyeball `transition-spike` frames. |
+| **Rendering into a plain render target** (2026-10-19): three r185 tone-maps, encodes sRGB in-shader and converts the clear colour only for the canvas or an `isXRRenderTarget` target, so `toneMapped` materials land raw in a plain one, and hardware `SRGB8_ALPHA8` storage then blends and resolves MSAA in linear light. Transition frames showed raw-colour, bolder text; comparison and framed scenes were never tone-mapped, and a comparison inside a transition was encoded twice. | Every SDR compositor target is a display target (`engine/displayTarget.ts`: the XR flag plus `RGBA8` storage), and its samplers read raw; `displayTarget.test.ts` pins three's gate and every SDR sampler. On any three upgrade, re-check each `isXRRenderTarget` read in three's WebGL renderer (`node_modules/three/src/renderers` outside `common/`, `webgpu/`, `webgl-fallback/` and `webxr/`: six in r185 to r187, `shaders/UniformsUtils.js` among them) and eyeball `transition-spike` frames. |
 | **Shader colours read through three's `Color`** (2026-10-22): with colour management on, `new Color(hex)` holds linear light, so the 2D shader fills (which write display-domain values raw) rendered every hex as if decoded twice: `#efede8` landed `#dcd8ce` and dark glows crushed to black | `hexToRgba` (FixedBackdrop.tsx) reads the sRGB bytes back (`getHex(SRGBColorSpace)`), pinned by `shaderColours.test.ts`. A deliberate rebase for projects with 2D shader backgrounds only; 3D looks convert through `colorspace_fragment` and never had it. |
 | **A cold-mount suspense holding EVERY scene out of the canvas**: all scenes share one `<Suspense fallback={null}>` (App.tsx); a suspending primitive (`ImageCard`'s `useImageTexture`) keeps the whole boundary uncommitted until React's retry render lands, and that retry races the export preamble on the wall clock. Frame 0 rendered first captures a scene-less (white) frame. `awaitCanvasClockCommit` cannot catch it: the clock is already committed at its initial 0. | `awaitSceneHostsCommitted(slots.length)`: the preamble's LAST barrier spins until every scene's host has registered (registration is a `useEffect`, which only runs once the boundary's content commits). The preceding asset preloads resolve whatever the suspense was waiting on, so the wait is a few ticks. |
 | **A layout that depends on a measurement only the mounted tree can request**: `TitleBlock` cascades its header icon and subtitle off the title's MEASURED block height, but its props exist only once the scene is in the tree, so the preamble cannot pre-warm them the way `preloadPanelMeasures` does for overlay panels. A cold pass would render frame 0 pre-measure while a warm second pass renders it cascaded. | `awaitTitleMeasuresSettled()`, the barrier after `awaitSceneHostsCommitted`: mounted TitleBlocks report their outstanding typesets, and the spin exits only once they have landed AND the tree has re-rendered with them (`engine/titleBlockMeasure.ts`). Single-line text solves to a hard 0 growth, so standing layouts keep their authored constants bit-for-bit either way. |
@@ -195,7 +195,7 @@ Determinism rules specific to the composite path:
   (`fwidth`), so the edge stays antialiased.
 
 - **Tone-map once, encode once, per path.** No-effects: every SDR target is a
-  **display target** (`engine/displayTarget.ts`): three (r185, r186) applies tone
+  **display target** (`engine/displayTarget.ts`): three (r185 to r187) applies tone
   mapping, the in-shader sRGB encode and the sRGB clear colour only when the
   current target is `null` or flagged `isXRRenderTarget`, so the flag makes
   scene passes render into the target exactly as onto the canvas (the same
@@ -2144,32 +2144,79 @@ Verify ×2 here (the 2026-10-23 note):
 | Project | 16:9 | 9:16 | 1:1 | 4:5 | 5:4 | 3:2 | 2:3 | phone | phone-landscape |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `ws:launch-2026` (legacy sentinel: must stay EQUAL) | `cc23761e…` | `67c09dad…` | `57474e02…` | `4bf7a6fe…` | — | — | — | — | — |
-| `showcase-tour` (rolling gate) | `fe6b6c20…` | `0194aa22…` | `6512159c…` | `01386b20…` | `c140fe09…` | `2a061bd0…` | — | — | — |
+| `showcase-tour` (rolling gate) | `919281d3…` | `306fad82…` | `19be31de…` | `99e4c9e4…` | `b275bf47…` | `5bf73635…` | — | — | — |
 | `transition-spike` (transition gate, image mask included) | `35c2cb0c…` | `0017f87f…` | — | — | — | — | — | — | — |
 | `transition-bg-spike` (animated-background transition gate) | `f7714f6b…` | — | — | — | — | — | — | — | — |
-| `compare-spike` (before/after comparison gate) | `03f4704d…` | `0c6b7166…` | `d4cac096…` | `ac586a05…` | — | — | — | — | — |
-| `compare-transition-spike` (comparisons through transitions; `transitioncheck` proves its crossfades blend) | `48ee3fd8…` | — | — | — | — | — | — | — | — |
-| `image-flip-spike` (image-orientation gate, eyeball it) | `5753a093…` | — | — | — | — | — | — | — | — |
-| `long-device-spike` (long-film memory gate: devices, a fold, compare media, 61 s) | `36ced02f…` | — | — | — | — | — | — | — | — |
+| `compare-spike` (before/after comparison gate) | `162d6579…` | `12b7ac49…` | `50710196…` | `7652780b…` | — | — | — | — | — |
+| `compare-transition-spike` (comparisons through transitions; `transitioncheck` proves its crossfades blend) | `1a58a0b6…` | — | — | — | — | — | — | — | — |
+| `image-flip-spike` (image-orientation gate, eyeball it) | `7c27cb6f…` | — | — | — | — | — | — | — | — |
+| `long-device-spike` (long-film memory gate: devices, a fold, compare media, 61 s) | `52457c64…` | — | — | — | — | — | — | — | — |
 | `ws:layered-screenshot-spike` (LS gate, machine-local) | `33c75ab8…` | — | — | — | — | — | — | — | — |
 | `ws:video-window-spike` (VideoWindow gate, machine-local) | `273e778c…` | — | — | — | — | — | — | — | — |
-| `ws:lighting-spike-fable` (v9 lighting gate, machine-local) | `090ba516…` | — | — | — | — | — | — | — | — |
-| `ws:camera-rig-spike-opus` (camera rig gate, machine-local) | `d4cca56e…` | — | — | — | — | — | — | — | — |
-| `ws:multi-device-spike` (deviceLayout gate, machine-local) | `8800fa97…` | `3ea055dc…` | `d8bd6272…` | — | — | — | — | — | — |
-| `ws:dof-spike` (depth-of-field gate, machine-local) | `8d99c5ae…` | `903a0f32…` | — | — | — | — | — | — | — |
-| `ws:motion-blur-spike` (motion blur gate, machine-local) | `8f2bf463…` | `f66de282…` | — | — | — | — | — | — | — |
-| `ws:camera-kick-spike` (camera kicks, musical positions and `useBeatGrid`, machine-local; never in a gate) | `e9b6efc3…` | — | — | — | — | — | — | — | — |
-| `ws:chart-spike` (chart gate, machine-local) | `01c32706…` | `7b706307…` | `fb9d3d90…` | `7245a01d…` | — | — | — | — | — |
-| `ws:duplicate-spike` (scene-id heal gate, machine-local) | `74cfca6c…` | — | — | — | — | — | — | — | — |
-| `ws:overlay-spike` (overlay gate, machine-local) | `ef78da55…` | — | — | — | — | — | — | — | — |
-| `ws:duo-spike` (foldable gate, machine-local) | `c16be077…` | `372327a9…` | — | — | — | — | — | — | — |
-| `ws:device-video-spike` (device/media/camera gate, built-in-lit devices, machine-local) | `c1a9ff92…` | — | — | — | — | — | — | — | — |
-| `ws:device-env-spike` (cold frame-0 repro: a built-in-lit handset's top edge, machine-local) | `47d94e84…` | — | — | — | — | — | — | — | — |
+| `ws:lighting-spike-fable` (v9 lighting gate, machine-local) | `dd0397d9…` | — | — | — | — | — | — | — | — |
+| `ws:camera-rig-spike-opus` (camera rig gate, machine-local) | `696075e0…` | — | — | — | — | — | — | — | — |
+| `ws:multi-device-spike` (deviceLayout gate, machine-local) | `bfee59a4…` | `25986d7b…` | `5c27a178…` | — | — | — | — | — | — |
+| `ws:dof-spike` (depth-of-field gate, machine-local) | `ac55a775…` | `9945cff9…` | — | — | — | — | — | — | — |
+| `ws:motion-blur-spike` (motion blur gate, machine-local) | `0b05656f…` | `65d70915…` | — | — | — | — | — | — | — |
+| `ws:camera-kick-spike` (camera kicks, musical positions and `useBeatGrid`, machine-local; never in a gate) | `7c1d15c8…` | — | — | — | — | — | — | — | — |
+| `ws:chart-spike` (chart gate, machine-local) | `01c32706…` | `b3ba7b49…` | `8028d7f3…` | `d5611672…` | — | — | — | — | — |
+| `ws:duplicate-spike` (scene-id heal gate, machine-local) | `b36e578c…` | — | — | — | — | — | — | — | — |
+| `ws:overlay-spike` (overlay gate, machine-local) | `c0621bec…` | — | — | — | — | — | — | — | — |
+| `ws:duo-spike` (foldable gate, machine-local) | `cd08b559…` | `359c287b…` | — | — | — | — | — | — | — |
+| `ws:device-video-spike` (device/media/camera gate, built-in-lit devices, machine-local) | `661c699f…` | — | — | — | — | — | — | — | — |
+| `ws:device-env-spike` (cold frame-0 repro: a built-in-lit handset's top edge, machine-local) | `f9445c0a…` | — | — | — | — | — | — | — | — |
 | `ws:text-outline-spike` (outlined text in the text barrier: neon, whole-block blur-in, machine-local) | `a644c039…` | — | — | — | — | — | — | — | — |
-| `ws:rooms-spike` (room cuts, a flood with a tokened light, a wipe while both sides flood; machine-local, never gated) | `fee706ac…` | `219c3507…` | — | — | — | — | — | — | — |
+| `ws:rooms-spike` (room cuts, a flood with a tokened light, a wipe while both sides flood; machine-local, never gated) | `b8ae6960…` | `221971c6…` | — | — | — | — | — | — | — |
 | `ws:mask-fx-spike` (an image-mask seam between two bloom scenes on the effects lane; machine-local, never gated) | `6555ff7f…` | — | — | — | — | — | — | — | — |
-| `ws:motion-toolkit-spike` (the toolkit primitives: shapes, device anchors, text metrics and presets, stamps, dashes, mosaic, taps; machine-local, gated when motion or shape primitives change) | `06b79ae2…` | `fa64bced…` | — | — | — | — | — | — | — |
+| `ws:motion-toolkit-spike` (the toolkit primitives: shapes, device anchors, text metrics and presets, stamps, dashes, mosaic, taps; machine-local, gated when motion or shape primitives change) | `31fc9fc6…` | `87bb1309…` | — | — | — | — | — | — | — |
 | `ws:fx-spike` (the effects chain: bloom, vignette, LUT, grain; machine-local, gated when effects change; first recorded 2026-11-07 from a Verify ×2 on the grain-hold branch, which leaves an unheld grain's seed as it was) | `6abcbe67…` | — | — | — | — | — | — | — | — |
+
+> **2026-11-26 (three r187: a deliberate rebase, the full matrix):** `three`
+> 0.186.1 → 0.187.0 (with `postprocessing` 6.39.6 and `@types/three` 0.187.0)
+> moves PMREM from the CubeUV atlas to cube render targets, with a new
+> roughness to mip ramp, so every environment-lit Standard or Physical surface
+> samples its reflections differently. It also lowers the physical minimum
+> roughness from 0.0525 to 0.045 (clearcoat too), so a near-mirror surface
+> takes a tighter highlight. The six `isXRRenderTarget` reads behind
+> the display targets are unchanged, and r187's other render changes don't
+> reach an export: `setViewport` and `setScissor` stop scaling by pixel ratio
+> on a bound target, but exports run at pixel ratio 1, and its shadow changes
+> cover PCF and point light maps, which exports never draw (VSM, and no point
+> light casts). The stagger programs
+> move only by three's own chunks, behind defines text never sets; every patch
+> still lands on its anchor. Every cell ran once on `3716e61b` (r186) and once
+> on r187 on the same day against the same `ws:` fixtures, each leg in its own
+> boot and the anchors as a pair, first. After the rebase onto `b4fe5c7f`
+> (wry 0.57.3), every moved cell passed a Verify ×2 at its first-pass hash and
+> every EQUAL cell a single export. EQUAL, so untouched by the bump: the
+> sentinel `ws:launch-2026` in all four aspects, `transition-spike` (both
+> aspects), `transition-bg-spike`, `ws:layered-screenshot-spike`,
+> `ws:video-window-spike`, `ws:chart-spike` 16:9, `ws:text-outline-spike` and
+> `ws:mask-fx-spike`. MOVED, re-recorded: every other cell and all four stills
+> legs. Four cells had drifted back on main before the bump: r186 gives the
+> pre-2026-10-31 hashes again for `ws:lighting-spike-fable` (`c3d51b40…`),
+> `ws:camera-kick-spike` (`4e965b6c…`) and `ws:chart-spike` 1:1 (`f1820470…`)
+> and 4:5 (`d5611672…`), so their moves are measured from those; r187 leaves
+> chart 4:5 at `d5611672…`. On 2026-11-30, rebased onto `fc4fe0e7` (0.25.1 and
+> the Present performance work), every cell exported once against these
+> hashes: 44 video cells and all four stills legs match. The same four cells
+> do not, again with no merge behind it: lighting `23f28246…`, camera-kick
+> `82b228bd…`, chart 1:1 `41925dc7…` and 4:5 `7245a01d…`. The pre-rebase
+> source exports that lighting hash too, and main's r186 now gives camera-kick
+> `e9b6efc3…` and chart 4:5 `7245a01d…`, the 2026-10-31 hashes, so the machine
+> flipped back between the 26th and the 30th. Their rows keep the 26 November
+> hashes, which this machine state cannot reproduce: export from main before
+> blaming a branch for them. `ws:fx-spike` fails on main with and without the
+> bump (its LUT is not loaded when the frame draws), so its row keeps the
+> 2026-11-07 hash unverified. The moves are one-sided: text, flat images and
+> screen content stay byte-identical; rough lit surfaces (`showcase-tour`'s
+> scene 7 backdrop, the dof and motion blur sets, a laptop body, a handset's
+> back) read 5 to 8 levels lighter (78% of a 4K scene 7 frame changes, mean
+> +7.9, max 41); polished rims move their highlights over a small area; a
+> warehouse HDRI lights a handset's camera island a little brighter. Frame
+> pairs (r186 against r187: 4K `--action screenshot` frames and the PNG
+> stills) were eyeballed for every class; the 3D pie and comparison frames are
+> byte-identical, and nothing goes missing or changes shape.
 
 > **2026-11-11 (lens depth of field, additive):** dof gained a `lens` mode
 > rendered by its own `LensDofEffect` (`engine/LensDofEffect.ts`, shaders in
@@ -2523,10 +2570,10 @@ the PNG zip's file hash must match too; a PDF's file hash is advisory only.
 
 | Project | Format | Pages | `pagesHash` | File SHA-256 |
 | --- | --- | --- | --- | --- |
-| `showcase-tour` | PDF | 7 | `5dac54de3acb1fddae43259ab0f0a552a949fafb804cce157c28483022b0ad01` | `6c76cdf79eba92d95556bf93939eda529a6083708dfc3e0df5258135747c9cf1` (advisory) |
-| `showcase-tour` | PNG zip | 7 | `48226fffa7faa9aae1791fb0fd96a2d87d21f436b506c125bef5cbb8eaeab793` | `1e75cd5a6c299db23ca9bd1ab63724226b61fd3be29b182ea7f1c94cfd8868c9` |
-| `ws:stills-spike` (stills gate, machine-local) | PDF | 9 | `ca933fc68a37d1f399adb0ff450fd3717135977a3e2684be261396b0a197b0ef` | `4dabcf21b07f28c03e71a936033b580696010e104cede004a7b00e8f0a599509` (advisory) |
-| `ws:stills-spike` (stills gate, machine-local) | PNG zip | 9 | `ab801558e4ec12c5fc2d3312683c22d3be67021ca8c6fcfe230a57fab6c1b7cd` | `a098c93a7bf9ea6e56bca8ef683a3ccff9cc9ba53581c49a24244f7a43af2196` |
+| `showcase-tour` | PDF | 7 | `0842a657e2e693ae28f50252cca52dc9bab0b0d5fcf59493d57039690a4191b2` | `c64876da3655c99150e6a5a370579d590afa31c602acfbacbe9504a6db619eb9` (advisory) |
+| `showcase-tour` | PNG zip | 7 | `87b290f0d6726b1fd70ddf7ca902d0afd7dcb3c8d64cb3b70df8fd1cfbf1e709` | `792a82c2e930f657a45c468f6b1cf9832e3cc7088020bcb1506ad50b98e43220` |
+| `ws:stills-spike` (stills gate, machine-local) | PDF | 9 | `3ae1b6214d74aa693dd414d7f08cfac02dec9bbadb8dda7c5b34bab6a4ad9c8f` | `cbe042fccd50f77ebdaa717b7f2af66c09952eed9e099dc5517a40edacd1566a` (advisory) |
+| `ws:stills-spike` (stills gate, machine-local) | PNG zip | 9 | `6cdf0b130c6c4b9bf97f1ebf6e5079ed9455e7697bfef7afbd083765a578fe63` | `e9c0c1288e43dc9ffeefdd03fe5f624d693939df505398f4e63a71b90fc946af` |
 
 > **2026-10-08 (stills export, a fresh record):** `showcase-tour` records its
 > first stills baselines (above), `stillsverify` EQUAL for both formats, every

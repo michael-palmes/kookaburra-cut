@@ -3132,6 +3132,18 @@ mod tests {
     }
 
     #[test]
+    fn floats_read_exactly_so_writing_is_a_fixed_point() {
+        let text = include_str!("../fuzz/seeds/edit_doc/float-drift.json");
+        let read = parse_doc(text).unwrap();
+        let rect = read.clips[0].zoom.as_ref().unwrap().keys[0].rect;
+        assert_eq!(rect[0], "0.99634467830471407".parse::<f64>().unwrap());
+        assert_eq!(rect[2], "1.17475978290269373e89".parse::<f64>().unwrap());
+        let bytes = doc_bytes(&read).unwrap();
+        let again = parse_doc(std::str::from_utf8(&bytes).unwrap()).unwrap();
+        assert_eq!(doc_bytes(&again).unwrap(), bytes);
+    }
+
+    #[test]
     fn tap_style_picks_its_dir_and_colour_tints_the_frames() {
         let mut d = doc();
         d.taps.push(EditTap {
