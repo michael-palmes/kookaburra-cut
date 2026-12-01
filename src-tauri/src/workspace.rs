@@ -1212,6 +1212,16 @@ pub fn set_last_project(
     })
 }
 
+pub(crate) fn stamp_just_landed<'a>(
+    settings: &mut AppSettings,
+    slugs: impl IntoIterator<Item = &'a str>,
+    now_ms: u64,
+) {
+    for slug in slugs {
+        settings.last_opened.insert(slug.to_owned(), now_ms);
+    }
+}
+
 /// Whether hardware video (VideoToolbox decode/encode on non-gated paths) is enabled; the everyday default is on.
 pub(crate) fn hardware_video_enabled(app: &AppHandle) -> bool {
     let state = app.state::<SettingsState>();
@@ -1433,6 +1443,7 @@ pub fn duplicate_project(
     std::fs::write(&manifest_path, pretty + "\n").map_err(|e| e.to_string())?;
     // A copy of a folder the app has seen keeps the person's own CLAUDE.md.
     update_settings(&app, &state, |settings| {
+        stamp_just_landed(settings, [new_slug.as_str()], now_unix_ms());
         if let Some(record) = settings.agent_files.get(&*src.to_string_lossy()).cloned() {
             let record = AgentFilesRecord {
                 folder_created_ns: None,
@@ -3592,6 +3603,25 @@ mod tests {
             dev: false,
             now_ms: 7,
         }
+    }
+
+    #[test]
+    fn a_just_landed_project_sorts_above_every_opened_one() {
+        let mut settings = AppSettings::default();
+        settings.last_opened.insert("product-tour".into(), 5);
+        settings.last_opened.insert("highlights".into(), 9);
+        stamp_just_landed(&mut settings, ["product-tour-copy"], 10);
+        let newest = settings
+            .last_opened
+            .iter()
+            .max_by_key(|(_, ms)| **ms)
+            .unwrap();
+        assert_eq!(newest.0, "product-tour-copy");
+        assert_eq!(
+            settings.last_opened["product-tour"], 5,
+            "the original keeps its place"
+        );
+        assert_eq!(settings.last_opened["highlights"], 9);
     }
 
     #[test]

@@ -1008,6 +1008,16 @@ pub async fn apply_import(
         log::warn!("[pack] forgetting trust after the import failed: {e}");
     }
 
+    let new_projects = new_projects(&outcome);
+    if !new_projects.is_empty() {
+        let now = workspace::now_unix_ms();
+        if let Err(e) = workspace::update_settings(&app, &settings, |s| {
+            workspace::stamp_just_landed(s, new_projects.iter().map(String::as_str), now)
+        }) {
+            log::warn!("[pack] stamping the new projects as opened failed: {e}");
+        }
+    }
+
     // Trust on first use is recorded only after something actually landed.
     if outcome.results.iter().any(|r| {
         matches!(
@@ -1027,6 +1037,19 @@ pub async fn apply_import(
     use tauri::Emitter;
     let _ = app.emit("kookaburra://workspace-changed", ());
     Ok(outcome)
+}
+
+fn new_projects(outcome: &super::apply::ImportOutcome) -> Vec<String> {
+    use super::apply::ItemOutcome;
+    outcome
+        .results
+        .iter()
+        .filter(|r| {
+            r.kind == ItemKind::Project
+                && matches!(r.outcome, ItemOutcome::Added | ItemOutcome::KeptBoth)
+        })
+        .map(|r| r.slug.clone())
+        .collect()
 }
 
 fn is_project_shaped(kind: ItemKind) -> bool {
@@ -1105,4 +1128,32 @@ pub fn open_imported_project(app: AppHandle, slug: String) -> Result<(), String>
         let _ = main.set_focus();
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::apply::{ImportOutcome, ItemOutcome, ItemResult};
+    use super::*;
+
+    #[test]
+    fn only_projects_an_import_adds_count_as_new() {
+        let result = |kind, slug: &str, outcome| ItemResult {
+            kind,
+            slug: slug.into(),
+            name: slug.into(),
+            outcome,
+            detail: None,
+        };
+        let outcome = ImportOutcome {
+            results: vec![
+                result(ItemKind::Project, "product-tour", ItemOutcome::Added),
+                result(ItemKind::Project, "highlights-2", ItemOutcome::KeptBoth),
+                result(ItemKind::Project, "release-notes", ItemOutcome::Replaced),
+                result(ItemKind::Project, "roadmap", ItemOutcome::Skipped),
+                result(ItemKind::Template, "launch", ItemOutcome::Added),
+            ],
+            ..ImportOutcome::default()
+        };
+        assert_eq!(new_projects(&outcome), ["product-tour", "highlights-2"]);
+    }
 }
