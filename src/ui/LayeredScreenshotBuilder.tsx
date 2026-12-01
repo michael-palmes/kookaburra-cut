@@ -45,6 +45,7 @@ import {
   resolveLayeredScreenshotPlacement,
   SCREENSHOT_STACK_SIZE_RANGE,
 } from "../engine/sceneLayeredScreenshot";
+import { DebouncedRange } from "./DebouncedRange";
 import { MotionBlurOverrideRow } from "./inspector/MotionBlurFields";
 import {
   DrillBack,
@@ -56,7 +57,6 @@ import {
 import { useLayeredScreenshotDoc } from "./layeredScreenshotDoc";
 import { MediaBrowser } from "./MediaBrowser";
 import { mediaCardMenu } from "./mediaCardMenu";
-import { DebouncedRange } from "./TextAnimationPicker";
 import { useEscapeClose } from "./useEscapeClose";
 import { useSceneDocPatch } from "./useSceneDocPatch";
 

@@ -52,8 +52,8 @@ import {
   vertexShader300,
 } from "../engine/transitionShader";
 import { ColourPicker } from "./colour/ColourPicker";
+import { DebouncedRange } from "./DebouncedRange";
 import { ToggleRow } from "./inspector/rows";
-import { DebouncedRange } from "./TextAnimationPicker";
 import { TransitionWriteQueue } from "./transitionWriteQueue";
 import { useEscapeClose } from "./useEscapeClose";
 import { prefersReducedMotion } from "./usePrefersReducedMotion";

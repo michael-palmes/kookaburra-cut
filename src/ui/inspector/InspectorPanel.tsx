@@ -17,6 +17,7 @@ import type { SceneDoc } from "../../engine/sceneDocSchema";
 import { activeSceneIndex } from "../../engine/sceneTimeline";
 import { useUiStore } from "../../store/uiStore";
 import { formatFontString, parseFontString } from "../../theme/fontRef";
+import { DebouncedRange } from "../DebouncedRange";
 import { AspectIcon } from "../exportIcons";
 import { FontPicker } from "../FontPicker";
 import { projectRows } from "../inspectorOptions";
@@ -25,7 +26,6 @@ import { mediaCardMenu } from "../mediaCardMenu";
 import { DuplicateSceneDialog } from "../PlaybackBar";
 import { PresetGalleryModal } from "../PresetGalleryModal";
 import { SavePresetModal } from "../SavePresetModal";
-import { DebouncedRange } from "../TextAnimationPicker";
 import {
   builtinThemeChoices,
   listThemeChoices,

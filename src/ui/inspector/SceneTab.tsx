@@ -365,6 +365,7 @@ function DevicePillIcon({ model }: { model: string }) {
   );
 }
 
+import { DebouncedRange } from "../DebouncedRange";
 import { LayeredScreenshotBuilder } from "../LayeredScreenshotBuilder";
 import { laneSelectionActive } from "../laneSelection";
 import { MediaBrowser } from "../MediaBrowser";
@@ -377,7 +378,6 @@ import { SHADOW_OPTIONS } from "../SceneWizards";
 import { backgroundOptions, toggleDrift } from "../stageOptions";
 import { StillsIcon } from "../stillsIcons";
 import { stillsOverviewValue } from "../stillsModel";
-import { DebouncedRange } from "../TextAnimationPicker";
 import {
   builtinThemeChoices,
   listThemeChoices,
