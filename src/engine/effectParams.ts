@@ -53,8 +53,10 @@ function blendOneEffect(
     return out;
   }
   const amount = AMOUNT_KEY[key];
-  if (a) return { ...a, [amount]: lerp(a[amount] as number, 0, progress) };
-  if (b) return { ...b, [amount]: lerp(0, b[amount] as number, progress) };
+  const level = (e: Record<string, unknown>): number =>
+    typeof e[amount] === "number" ? e[amount] : 0;
+  if (a) return { ...a, [amount]: lerp(level(a), 0, progress) };
+  if (b) return { ...b, [amount]: lerp(0, level(b), progress) };
   return undefined;
 }
 

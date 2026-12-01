@@ -2169,7 +2169,12 @@ Verify ×2 here (the 2026-10-23 note):
 | `ws:rooms-spike` (room cuts, a flood with a tokened light, a wipe while both sides flood; machine-local, never gated) | `b8ae6960…` | `221971c6…` | — | — | — | — | — | — | — |
 | `ws:mask-fx-spike` (an image-mask seam between two bloom scenes on the effects lane; machine-local, never gated) | `6555ff7f…` | — | — | — | — | — | — | — | — |
 | `ws:motion-toolkit-spike` (the toolkit primitives: shapes, device anchors, text metrics and presets, stamps, dashes, mosaic, taps; machine-local, gated when motion or shape primitives change) | `31fc9fc6…` | `87bb1309…` | — | — | — | — | — | — | — |
-| `ws:fx-spike` (the effects chain: bloom, vignette, LUT, grain; machine-local, gated when effects change; first recorded 2026-11-07 from a Verify ×2 on the grain-hold branch, which leaves an unheld grain's seed as it was) | `6abcbe67…` | — | — | — | — | — | — | — | — |
+| `ws:fx-spike` (the effects chain: bloom, vignette, LUT, grain; machine-local, gated when effects change; first recorded 2026-11-07 from a Verify ×2 on the grain-hold branch, which leaves an unheld grain's seed as it was) | `b9ff4eee…` | — | — | — | — | — | — | — | — |
+
+> **2026-12-01 (`ws:fx-spike` on three r187):** with the LUT preview fix
+> (#434) in, `ws:fx-spike` 16:9 exports again on `8bd87ec2`, Verify ×2
+> identical at `b9ff4eee…`, so it re-records from its r186 hash
+> `6abcbe67…`. The anchors stayed EQUAL in the same session.
 
 > **2026-11-26 (three r187: a deliberate rebase, the full matrix):** `three`
 > 0.186.1 → 0.187.0 (with `postprocessing` 6.39.6 and `@types/three` 0.187.0)
