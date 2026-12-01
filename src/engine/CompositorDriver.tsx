@@ -13,6 +13,7 @@ import {
 import { NO_SHUTTER, type ShutterSample, useClockStore } from "./clock";
 import { useCompareEditStore } from "./compareEditStore";
 import { renderComposited } from "./compositor";
+import { previewLutsReady } from "./effects";
 import { useEffectsStore } from "./effectsStore";
 import {
   collectEnvironmentSources,
@@ -320,6 +321,7 @@ export function CompositorDriver({
     if (isExporting()) return;
     // A frame before the hosts register draws every scene at once (awaitSceneHostsCommitted is the export's twin).
     if (!sceneHostsCommitted(slots.length)) return;
+    if (!previewLutsReady(() => s.invalidate())) return;
     // Preview frames see the light helpers' layer; the exporter disables it per run (the double guard), and a thumbnail/snapshot capture borrows one frame without it.
     if (isCapturingPreview()) s.camera.layers.disable(HELPER_LAYER);
     else s.camera.layers.enable(HELPER_LAYER);
