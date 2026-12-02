@@ -174,7 +174,8 @@
     .add-scene-card-name,
     .template-card-name,
     .media-name,
-    .media-card-foot .media-meta-line
+    .media-card-foot .media-meta-line,
+    .pb-label-tip
   ) {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1953,6 +1954,7 @@ body {
 }
 
 .pb-center {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -2096,6 +2098,7 @@ button.beat-status {
 
 /* Per-cell labels: same flex weights as the track so names sit under their cells. */
 .pb-labels {
+  --pb-label-min: 8px;
   display: flex;
   align-items: center;
   /* Reserve the in-place field's height so a rename/duration edit never grows the row. */
@@ -2116,6 +2119,29 @@ button.beat-status {
 .pb-label.active {
   font-weight: 590;
   color: var(--text-primary);
+}
+
+.pb-label[data-fit="tight"] {
+  font-size: calc(var(--pb-label-min) * var(--text-scale));
+}
+
+/* A cut-short scene name on hover, above the track; never hit-tested so it cannot steal a scrub. */
+.pb-label-tip {
+  position: absolute;
+  z-index: 6;
+  max-width: min(360px, 100%);
+  padding: 3px 8px;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  background: var(--surface-elevated);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--elev-popover);
+  transform: translateY(calc(-100% - 6px));
 }
 
 /* Inline rename/duration edit in place; the descendant selector beats .modal-input's height so the row holds. */
@@ -10442,7 +10468,26 @@ button.inspector-scene-overview-group-main:hover .inspector-scene-overview-group
 }
 
 .scene-manager-row.selected {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.scene-manager-row.viewed {
   background: var(--accent-subtle);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.scene-manager-row.viewed.selected {
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 1px var(--accent);
+}
+
+.scene-manager-row.viewed .scene-manager-name {
+  font-weight: 590;
+}
+
+.scene-manager-row.viewed .scene-manager-duration {
+  color: var(--text-secondary);
 }
 
 .scene-manager-row.dragging {

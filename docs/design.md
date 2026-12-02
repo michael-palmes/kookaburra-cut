@@ -434,6 +434,11 @@ scene.)*
   `--text-tertiary`.
 - Play/pause is the only prominence button, and it is a subtle raised fill, **not** accent-filled
   (the accent stays reserved for selection and the playhead).
+- **Scene labels**: one per cell, 9px, the playhead's scene semibold. A name that cannot fit drops
+  to the 8px minimum, then ellipsises; hovering its cell or label shows the full name above the
+  track after 120ms (a deliberate exception to the 500ms tooltip rule, so a long deck can be
+  skimmed), never while scrubbing. The timeline slider's value text carries the playhead's scene
+  name for keyboard and VoiceOver.
 
 ### 8.3 Scrub & zoom
 
@@ -477,6 +482,12 @@ Resolution (e.g. 4K) sits in an adjacent dropdown. Changing aspect re-letterboxe
 - **Selected**: `--accent` border + `--accent-subtle` (consistent with timeline blocks). A selected
   border is always solid `--accent` (3.6:1 or better on every tier and its own fill); the translucent
   `--accent-border` is for decoration that marks no state.
+- **Project › Scenes list**: the scene under the playhead (the one the stage shows) is the strong
+  state, `--accent-subtle` fill, a 3px `--accent` bar on the leading edge and a semibold name,
+  marked `aria-current`. Selection (what Duplicate, Delete and a drag act on) is a separate,
+  quieter state: a 1px `--accent` outline. The list scrolls the viewed row into view when it
+  changes, unless the user scrolled or clicked the list in the last 2 seconds, and a drag held
+  within 40px of the list's top or bottom edge scrolls it.
 - **Drag-to-reorder**: grip dots `--text-tertiary` on hover; dragging lifts the card to
   `--surface-elevated` + `--elev-popover`; the drop indicator is a 2px `--accent` insertion line
   between cards.

@@ -264,7 +264,7 @@ describe("error suggestion (3.3.3)", () => {
       const source = read(path);
       expect(source, path).toMatch(revert);
       expect(source, path).toContain("<KeptLengthNote note={kept.note} />");
-      expect(source, path).toContain("kept.clear();");
+      expect(source, path).toMatch(/kept\.clear\(\)/);
       expect(source, path).not.toContain("Duration kept at");
     }
     const row = read("./inspector/SceneTab.tsx");

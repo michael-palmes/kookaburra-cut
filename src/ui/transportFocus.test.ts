@@ -89,7 +89,7 @@ describe("space-plays opt-in markers", () => {
 
   it("leaves the sibling name fields alone", () => {
     expect(read("./PlaybackBar.tsx")).toContain(
-      'className="modal-input pb-label-input pb-label-duration"\n                data-space-plays=""',
+      'className="modal-input pb-label-input pb-label-duration"\n            data-space-plays=""',
     );
     expect(read("./inspector/ScenesDrillIn.tsx")).toContain(
       'className="modal-input scene-manager-edit scene-manager-edit-duration"\n                  data-space-plays=""',

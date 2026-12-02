@@ -4132,7 +4132,7 @@ export function SceneTab({
           </button>
         )}
         <div className="inspector-scene-sub">
-          {`Scene ${sceneIndex + 1} · ${(scene.durationMs / 1000).toFixed(1)}s`}
+          {`Scene ${sceneIndex + 1} of ${project.slots.length} · ${(scene.durationMs / 1000).toFixed(1)}s`}
         </div>
       </div>
     </div>

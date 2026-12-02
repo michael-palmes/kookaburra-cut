@@ -1,10 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
 import {
+  memo,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -30,9 +32,24 @@ import { SavePresetModal } from "./SavePresetModal";
 import { SceneInsertTimeline } from "./SceneInsertTimeline";
 import type { WizardSceneInfo } from "./SceneWizards";
 import { sceneMenuItems } from "./sceneMenu";
-import { msFromTrackX, playheadFraction, sceneCellSpans } from "./scrubMath";
+import {
+  clampTipLeft,
+  isLabelTruncated,
+  LABEL_TIP_DELAY_MS,
+  LABEL_TIP_WARM_MS,
+} from "./sceneNavigation";
+import { msFromTrackX, playheadFraction, type SceneCellSpan, sceneCellSpans } from "./scrubMath";
 import { stillsMenuIncludes, stillTickTimes } from "./stillsModel";
 import { useEscapeClose } from "./useEscapeClose";
+import { useLatestCallbacks } from "./useLatestCallbacks";
+
+type SceneEditState = { index: number; text: string } | null;
+
+const sceneNameOf = (project: LoadedProject | null, i: number): string => {
+  if (!project) return `Scene ${i + 1}`;
+  const file = project.sceneFiles[i];
+  return project.sceneDocs[i]?.name ?? (file ? sceneFileStem(file) : `Scene ${i + 1}`);
+};
 
 /** Segmented per-scene playback bar: cells tile the track on ATTRIBUTION boundaries (`sceneCellSpans`, mid-transition to mid-transition) so the drawn scene change sits halfway through each overlap and the bold name agrees with its cell; the play button is deliberately not accent-coloured; right-click renames, duplicates, re-times or deletes a scene; disabled while exporting. */
 export function PlaybackBar({
@@ -109,8 +126,14 @@ export function PlaybackBar({
   const scrubbing = useRef(false);
   const beatLaneHidden = useUiStore((s) => s.beatLaneHidden);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
-  const [renaming, setRenaming] = useState<{ index: number; text: string } | null>(null);
-  const [timing, setTiming] = useState<{ index: number; text: string } | null>(null);
+  const [renaming, setRenaming] = useState<SceneEditState>(null);
+  const [timing, setTiming] = useState<SceneEditState>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
+  const labelsRef = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{ index: number; anchorX: number; top: number } | null>(null);
+  const tipTimer = useRef<number | null>(null);
+  const tipWarmUntil = useRef(0);
+  const pendingTip = useRef<number | null>(null);
   const kept = useKeptLength();
   const [duplicating, setDuplicating] = useState<number | null>(null);
   const [insertingPreset, setInsertingPreset] = useState<number | null>(null);
@@ -118,7 +141,14 @@ export function PlaybackBar({
   const scope = project ? parseProjectId(project.id).scope : null;
   const canAddScenes = scope !== "preset" && scope !== "ws-preset";
 
-  const spans = project ? sceneCellSpans(project.slots, durationMs) : [];
+  const spans = useMemo(
+    () => (project ? sceneCellSpans(project.slots, durationMs) : []),
+    [project, durationMs],
+  );
+  const names = useMemo(
+    () => (project ? project.slots.map((_slot, i) => sceneNameOf(project, i)) : []),
+    [project],
+  );
   const active = project ? activeSceneIndex(project.slots, currentMs) : 0;
   const fraction = playheadFraction(currentMs, durationMs, spans);
   const stillTicks = useMemo(
@@ -126,11 +156,7 @@ export function PlaybackBar({
     [project],
   );
 
-  const sceneName = (i: number): string => {
-    if (!project) return `Scene ${i + 1}`;
-    const file = project.sceneFiles[i];
-    return project.sceneDocs[i]?.name ?? (file ? sceneFileStem(file) : `Scene ${i + 1}`);
-  };
+  const sceneName = (i: number): string => sceneNameOf(project, i);
 
   const openSceneMenu = (e: ReactMouseEvent, index: number) => {
     if (!project || !editable || exporting || isExporting()) return;
@@ -218,6 +244,73 @@ export function PlaybackBar({
   /** Interactive children opt out of the surrounding scrub surface. */
   const holdPointer = (e: ReactPointerEvent) => e.stopPropagation();
 
+  const clearTipTimer = () => {
+    if (tipTimer.current !== null) window.clearTimeout(tipTimer.current);
+    tipTimer.current = null;
+  };
+
+  const hideTip = () => {
+    clearTipTimer();
+    pendingTip.current = null;
+    if (!tip) return;
+    tipWarmUntil.current = performance.now() + LABEL_TIP_WARM_MS;
+    setTip(null);
+  };
+
+  useEffect(
+    () => () => {
+      if (tipTimer.current !== null) window.clearTimeout(tipTimer.current);
+    },
+    [],
+  );
+
+  const hoverTip = (e: ReactPointerEvent) => {
+    if (scrubbing.current || e.buttons !== 0 || exporting || renaming || timing) {
+      hideTip();
+      return;
+    }
+    const index = sceneAt(e.clientX);
+    if (index === null) return;
+    if (tip?.index === index || (tipTimer.current !== null && pendingTip.current === index)) return;
+    const label = labelsRef.current?.querySelector<HTMLElement>(`[data-scene="${index}"]`);
+    const center = centerRef.current;
+    const track = trackRef.current;
+    if (!label || !center || !track || !isLabelTruncated(label.scrollWidth, label.clientWidth)) {
+      hideTip();
+      return;
+    }
+    const centerRect = center.getBoundingClientRect();
+    const labelRect = label.getBoundingClientRect();
+    const next = {
+      index,
+      anchorX: labelRect.left + labelRect.width / 2 - centerRect.left,
+      top: track.getBoundingClientRect().top - centerRect.top,
+    };
+    clearTipTimer();
+    if (tip || performance.now() < tipWarmUntil.current) {
+      setTip(next);
+      return;
+    }
+    pendingTip.current = index;
+    tipTimer.current = window.setTimeout(() => {
+      tipTimer.current = null;
+      if (!scrubbing.current) setTip(next);
+    }, LABEL_TIP_DELAY_MS);
+  };
+
+  const labelCallbacks = useLatestCallbacks({
+    openSceneMenu,
+    startRename,
+    finishRename,
+    finishTiming,
+    setRenaming,
+    setTiming,
+    clearKept: () => kept.clear(),
+    holdPointer,
+    hoverTip,
+    hideTip,
+  });
+
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: pointer-driven scrub surface (keyboard access rides the app-wide transport keydown) plus the right-click scene menu
     <div
@@ -225,6 +318,7 @@ export function PlaybackBar({
       onPointerDown={(e) => {
         // isExporting() also guards autorun exports, not just the UI-disabled state; a right-click opens the scene menu instead of scrubbing.
         if (e.button !== 0 || exporting || isExporting() || !project) return;
+        hideTip();
         // The scene menu and its dialogs float above the bar but are DOM descendants: their clicks are never scrub input (preventDefault + pointer capture here would eat every menu item).
         if ((e.target as HTMLElement).closest(".context-menu, .modal-overlay")) return;
         const label = (e.target as HTMLElement).closest<HTMLElement>(".pb-label");
@@ -337,7 +431,7 @@ export function PlaybackBar({
         )}
       </div>
 
-      <div className="pb-center">
+      <div className="pb-center" ref={centerRef}>
         {hasAudio && project && !beatLaneHidden && (
           <BeatLane
             project={project}
@@ -360,15 +454,11 @@ export function PlaybackBar({
           aria-valuemin={0}
           aria-valuemax={Math.round(durationMs)}
           aria-valuenow={Math.round(currentMs)}
-          aria-valuetext={readout}
+          aria-valuetext={project ? `${readout}, ${sceneName(active)}` : readout}
+          onPointerMove={hoverTip}
+          onPointerLeave={hideTip}
         >
-          {spans.map((span) => (
-            <div
-              key={span.index}
-              className={`pb-cell${span.index === active ? " active" : ""}`}
-              style={{ flexGrow: span.weight }}
-            />
-          ))}
+          <TrackCells spans={spans} active={active} />
           {!exporting &&
             stillTicks.map((tick) => (
               <span
@@ -379,61 +469,23 @@ export function PlaybackBar({
             ))}
           <div className="pb-playhead" style={{ left: `${fraction * 100}%` }} />
         </div>
-        <div className="pb-labels">
-          {spans.map((span) =>
-            renaming?.index === span.index ? (
-              <input
-                key={span.index}
-                className="modal-input pb-label-input"
-                style={{ flexGrow: span.weight }}
-                value={renaming.text}
-                // biome-ignore lint/a11y/noAutofocus: entered from the context menu — it IS the focus target
-                autoFocus
-                aria-label="Scene name"
-                onPointerDown={holdPointer}
-                onChange={(e) => setRenaming({ index: span.index, text: e.target.value })}
-                onBlur={() => finishRename(true)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                  if (e.key === "Escape") finishRename(false);
-                }}
-              />
-            ) : timing?.index === span.index ? (
-              <input
-                key={span.index}
-                className="modal-input pb-label-input pb-label-duration"
-                data-space-plays=""
-                style={{ flexGrow: span.weight }}
-                value={timing.text}
-                // biome-ignore lint/a11y/noAutofocus: entered from the context menu — it IS the focus target
-                autoFocus
-                aria-label="Scene length in minutes and seconds"
-                onPointerDown={holdPointer}
-                onChange={(e) => {
-                  setTiming({ index: span.index, text: e.target.value });
-                  kept.clear();
-                }}
-                onBlur={() => finishTiming(true)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                  if (e.key === "Escape") finishTiming(false);
-                }}
-              />
-            ) : (
-              // biome-ignore lint/a11y/noStaticElementInteractions: right-click menu only — the label is read-only chrome
-              <span
-                key={span.index}
-                className={`pb-label${span.index === active ? " active" : ""}`}
-                style={{ flexGrow: span.weight }}
-                title={sceneName(span.index)}
-                onContextMenu={(e) => openSceneMenu(e, span.index)}
-                onDoubleClick={() => startRename(span.index)}
-              >
-                {sceneName(span.index)}
-              </span>
-            ),
-          )}
-        </div>
+        <SceneLabels
+          labelsRef={labelsRef}
+          spans={spans}
+          names={names}
+          active={active}
+          renaming={renaming}
+          timing={timing}
+          callbacks={labelCallbacks}
+        />
+        {tip && !exporting && names[tip.index] !== undefined && (
+          <SceneLabelTip
+            name={names[tip.index]}
+            anchorX={tip.anchorX}
+            top={tip.top}
+            containerRef={centerRef}
+          />
+        )}
       </div>
 
       <div className="pb-right">
@@ -485,6 +537,176 @@ export function PlaybackBar({
           onDuplicate={onDuplicateScene}
         />
       )}
+    </div>
+  );
+}
+
+type SceneLabelCallbacks = {
+  openSceneMenu: (e: ReactMouseEvent, index: number) => void;
+  startRename: (index: number) => void;
+  finishRename: (commit: boolean) => void;
+  finishTiming: (commit: boolean) => void;
+  setRenaming: (edit: SceneEditState) => void;
+  setTiming: (edit: SceneEditState) => void;
+  clearKept: () => void;
+  holdPointer: (e: ReactPointerEvent) => void;
+  hoverTip: (e: ReactPointerEvent) => void;
+  hideTip: () => void;
+};
+
+const TrackCells = memo(function TrackCells({
+  spans,
+  active,
+}: {
+  spans: SceneCellSpan[];
+  active: number;
+}) {
+  return spans.map((span) => (
+    <div
+      key={span.index}
+      className={`pb-cell${span.index === active ? " active" : ""}`}
+      style={{ flexGrow: span.weight }}
+    />
+  ));
+});
+
+/** Marks each label whose name cannot fit, so CSS drops it to the minimum size; measured at full size on every width change. */
+function useFitLabels(rowRef: RefObject<HTMLDivElement | null>, key: string) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key is the labels' content, re-measured when it changes
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const measure = () => {
+      const labels = [...row.querySelectorAll<HTMLElement>(".pb-label")];
+      for (const label of labels) label.removeAttribute("data-fit");
+      const tight = labels.filter((label) =>
+        isLabelTruncated(label.scrollWidth, label.clientWidth),
+      );
+      for (const label of tight) label.setAttribute("data-fit", "tight");
+    };
+    measure();
+    let width = row.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (row.clientWidth === width) return;
+      width = row.clientWidth;
+      measure();
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [rowRef, key]);
+}
+
+const SceneLabels = memo(function SceneLabels({
+  labelsRef,
+  spans,
+  names,
+  active,
+  renaming,
+  timing,
+  callbacks,
+}: {
+  labelsRef: RefObject<HTMLDivElement | null>;
+  spans: SceneCellSpan[];
+  names: string[];
+  active: number;
+  renaming: SceneEditState;
+  timing: SceneEditState;
+  callbacks: SceneLabelCallbacks;
+}) {
+  const fitKey = [
+    active,
+    renaming?.index ?? "",
+    timing?.index ?? "",
+    spans.map((span) => span.weight).join(","),
+    names.join("\u0000"),
+  ].join("\u0001");
+  useFitLabels(labelsRef, fitKey);
+  return (
+    <div
+      className="pb-labels"
+      ref={labelsRef}
+      onPointerMove={callbacks.hoverTip}
+      onPointerLeave={callbacks.hideTip}
+    >
+      {spans.map((span) =>
+        renaming?.index === span.index ? (
+          <input
+            key={span.index}
+            className="modal-input pb-label-input"
+            style={{ flexGrow: span.weight }}
+            value={renaming.text}
+            // biome-ignore lint/a11y/noAutofocus: entered from the context menu: it IS the focus target
+            autoFocus
+            aria-label="Scene name"
+            onPointerDown={callbacks.holdPointer}
+            onChange={(e) => callbacks.setRenaming({ index: span.index, text: e.target.value })}
+            onBlur={() => callbacks.finishRename(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") callbacks.finishRename(false);
+            }}
+          />
+        ) : timing?.index === span.index ? (
+          <input
+            key={span.index}
+            className="modal-input pb-label-input pb-label-duration"
+            data-space-plays=""
+            style={{ flexGrow: span.weight }}
+            value={timing.text}
+            // biome-ignore lint/a11y/noAutofocus: entered from the context menu: it IS the focus target
+            autoFocus
+            aria-label="Scene length in minutes and seconds"
+            onPointerDown={callbacks.holdPointer}
+            onChange={(e) => {
+              callbacks.setTiming({ index: span.index, text: e.target.value });
+              callbacks.clearKept();
+            }}
+            onBlur={() => callbacks.finishTiming(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") callbacks.finishTiming(false);
+            }}
+          />
+        ) : (
+          // biome-ignore lint/a11y/noStaticElementInteractions: right-click menu only: the label is read-only chrome
+          <span
+            key={span.index}
+            className={`pb-label${span.index === active ? " active" : ""}`}
+            style={{ flexGrow: span.weight }}
+            data-scene={span.index}
+            onContextMenu={(e) => callbacks.openSceneMenu(e, span.index)}
+            onDoubleClick={() => callbacks.startRename(span.index)}
+          >
+            {names[span.index]}
+          </span>
+        ),
+      )}
+    </div>
+  );
+});
+
+function SceneLabelTip({
+  name,
+  anchorX,
+  top,
+  containerRef,
+}: {
+  name: string;
+  anchorX: number;
+  top: number;
+  containerRef: RefObject<HTMLDivElement | null>;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new name changes the tip's width, so it re-clamps
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const container = containerRef.current;
+    if (!el || !container) return;
+    el.style.left = `${clampTipLeft(anchorX, el.offsetWidth, container.clientWidth)}px`;
+  }, [anchorX, name, containerRef]);
+  return (
+    <div ref={ref} className="pb-label-tip" style={{ top }} aria-hidden="true">
+      {name}
     </div>
   );
 }

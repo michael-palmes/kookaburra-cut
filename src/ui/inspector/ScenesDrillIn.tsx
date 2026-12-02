@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { moveSelection, nudgeSelection, planDeletes } from "../../engine/sceneOrder";
 import { useUiStore } from "../../store/uiStore";
 import { ContextMenu, type ContextMenuState, opensContextMenu } from "../ContextMenu";
 import { formatSceneLengthMs, parseSceneLengthMs } from "../durationText";
 import { KeptLengthNote, useKeptLength } from "../keptLength";
 import { SceneMenuIcon, sceneMenuItems, sceneSelectionLabel } from "../sceneMenu";
+import { dragEdgeScroll, revealScrollTop, userScrollHolds } from "../sceneNavigation";
 import { canOpenSceneMenu, nextRename, renameCommit, type SceneEdit } from "../sceneRename";
+import { useLatestCallbacks } from "../useLatestCallbacks";
 import { DrillBack } from "./rows";
 
 /** The Project tab's scene manager: a reorderable multi-select list over the manifest's scenes. macOS list selection (click selects, ⌘ toggles, ⇧ ranges); dragging a selected row moves the whole selection as a block; the footer's Duplicate copies the selection after itself and its Delete removes it behind the armed two-step. Double-click renames in place; right-click opens the shared scene menu (the timeline's). Ops resolve through the host's manifest editors, so this stays presentation + order maths. */
@@ -28,33 +30,20 @@ interface DragState {
 }
 
 const ROW_DRAG_THRESHOLD_PX = 5;
+
+const scrollerOf = (list: HTMLElement | null) =>
+  list?.closest<HTMLElement>(".inspector-drill-body") ?? null;
 const BUSY_TITLE = "Wait for the current change to finish";
 
 const sceneOrderKey = (rows: readonly SceneManagerRow[]) =>
   rows.map((row) => `${row.name}\u0000${row.durationMs}`).join("\u0001");
 
-export function ScenesDrillIn({
-  scenes,
-  busy,
-  canAddScenes = true,
-  onBack,
-  onReorder,
-  onDuplicate,
-  onRename,
-  onDuration,
-  onDuplicateDialog,
-  onCopyBackground,
-  onPasteBackground,
-  onDelete,
-  onCopyToProject,
-  onCopyFromProject,
-  onInsertPreset,
-  onSaveAsPreset,
-  onStills,
-}: {
+export interface ScenesDrillInProps {
   scenes: SceneManagerRow[];
   /** An op is in flight; interactions disable rather than queue. */
   busy: boolean;
+  /** The scene under the playhead, the one the stage shows. */
+  viewedIndex?: number;
   canAddScenes?: boolean;
   onBack: () => void;
   onReorder: (desired: number[]) => void;
@@ -80,7 +69,50 @@ export function ScenesDrillIn({
   onSaveAsPreset: (index: number) => void;
   /** Include or leave out the selection from stills (the host writes each scene, one history entry). */
   onStills?: (indices: number[], include: boolean) => void;
-}) {
+}
+
+/** Holds the list's identity across clock ticks: the host re-renders every tick, the rows only when their data or the viewed scene changes. */
+export function ScenesDrillIn({
+  scenes,
+  busy,
+  canAddScenes = true,
+  viewedIndex,
+  onStills,
+  ...callbacks
+}: ScenesDrillInProps) {
+  const stable = useLatestCallbacks({ ...callbacks, onStills: onStills ?? (() => {}) });
+  return (
+    <ScenesDrillInView
+      {...stable}
+      onStills={onStills ? stable.onStills : undefined}
+      scenes={scenes}
+      busy={busy}
+      canAddScenes={canAddScenes}
+      viewedIndex={viewedIndex}
+    />
+  );
+}
+
+const ScenesDrillInView = memo(function ScenesDrillInView({
+  scenes,
+  busy,
+  canAddScenes = true,
+  onBack,
+  onReorder,
+  onDuplicate,
+  onRename,
+  onDuration,
+  onDuplicateDialog,
+  onCopyBackground,
+  onPasteBackground,
+  onDelete,
+  onCopyToProject,
+  onCopyFromProject,
+  onInsertPreset,
+  onSaveAsPreset,
+  onStills,
+  viewedIndex,
+}: ScenesDrillInProps) {
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -90,6 +122,9 @@ export function ScenesDrillIn({
   const kept = useKeptLength();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  const lastUserScroll = useRef<number | null>(null);
+  const revealedIndex = useRef<number | null>(null);
+  const dragY = useRef<number | null>(null);
   const focusAfterMove = useRef<{ at: number; order: string } | null>(null);
   const edits = { busy, renaming, timing };
 
@@ -126,14 +161,74 @@ export function ScenesDrillIn({
     }
   };
 
-  function insertionFrom(e: React.PointerEvent): number {
+  function insertionAt(clientY: number): number {
     const list = listRef.current;
     if (!list) return 0;
     const rect = list.getBoundingClientRect();
     const rowH = rect.height / Math.max(1, scenes.length);
-    const at = Math.round((e.clientY - rect.top) / rowH);
+    const at = Math.round((clientY - rect.top) / rowH);
     return Math.min(scenes.length, Math.max(0, at));
   }
+
+  useEffect(() => {
+    const body = scrollerOf(listRef.current);
+    if (!body) return;
+    const mark = () => {
+      lastUserScroll.current = performance.now();
+    };
+    const events = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+    for (const type of events) body.addEventListener(type, mark, { passive: true });
+    return () => {
+      for (const type of events) body.removeEventListener(type, mark);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (viewedIndex === undefined || viewedIndex === revealedIndex.current) return;
+    const first = revealedIndex.current === null;
+    revealedIndex.current = viewedIndex;
+    if (
+      !first &&
+      (dragY.current !== null || userScrollHolds(lastUserScroll.current, performance.now()))
+    )
+      return;
+    const body = scrollerOf(listRef.current);
+    const row = listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[viewedIndex];
+    if (!body || !row) return;
+    const top = row.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop;
+    const next = revealScrollTop(
+      { top, height: row.offsetHeight },
+      { scrollTop: body.scrollTop, height: body.clientHeight, scrollHeight: body.scrollHeight },
+    );
+    if (next !== null) body.scrollTop = next;
+  }, [viewedIndex]);
+
+  const insertionAtRef = useRef(insertionAt);
+  insertionAtRef.current = insertionAt;
+  const dragActive = drag !== null && drag.insertBefore !== null;
+  useEffect(() => {
+    if (!dragActive) return;
+    let frame = 0;
+    const step = () => {
+      const body = scrollerOf(listRef.current);
+      const y = dragY.current;
+      if (body && y !== null) {
+        const rect = body.getBoundingClientRect();
+        const dy = dragEdgeScroll(y, rect.top, rect.bottom);
+        const before = body.scrollTop;
+        if (dy !== 0) body.scrollTop = before + dy;
+        if (body.scrollTop !== before) {
+          const at = insertionAtRef.current(y);
+          setDrag((d) =>
+            d && d.insertBefore !== null && d.insertBefore !== at ? { ...d, insertBefore: at } : d,
+          );
+        }
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [dragActive]);
 
   function onRowPointerDown(e: React.PointerEvent, index: number) {
     if (busy || e.button !== 0 || renaming || timing) return;
@@ -141,11 +236,13 @@ export function ScenesDrillIn({
     // That also cancels click-to-focus, so focus the row here or ⇧F10, Space and Return miss it.
     (e.currentTarget as HTMLElement).focus({ preventScroll: true });
     e.currentTarget.setPointerCapture(e.pointerId);
+    dragY.current = e.clientY;
     setDrag({ index, startY: e.clientY, insertBefore: null });
   }
 
   function onRowPointerMove(e: React.PointerEvent) {
     if (!drag || busy) return;
+    dragY.current = e.clientY;
     if (drag.insertBefore === null && Math.abs(e.clientY - drag.startY) < ROW_DRAG_THRESHOLD_PX) {
       return;
     }
@@ -154,12 +251,13 @@ export function ScenesDrillIn({
       setSelected(new Set([drag.index]));
       setAnchor(drag.index);
     }
-    setDrag({ ...drag, insertBefore: insertionFrom(e) });
+    setDrag({ ...drag, insertBefore: insertionAt(e.clientY) });
   }
 
   function onRowPointerUp(e: React.PointerEvent, index: number) {
     if (!drag) return;
     const { insertBefore } = drag;
+    dragY.current = null;
     setDrag(null);
     if (insertBefore === null) {
       select(index, e);
@@ -279,12 +377,17 @@ export function ScenesDrillIn({
               role="option"
               tabIndex={0}
               aria-selected={selected.has(i)}
-              className={`scene-manager-row${selected.has(i) ? " selected" : ""}${
+              aria-current={i === viewedIndex ? "true" : undefined}
+              className={`scene-manager-row${i === viewedIndex ? " viewed" : ""}${selected.has(i) ? " selected" : ""}${
                 drag?.insertBefore !== null && drag?.index === i ? " dragging" : ""
               }`}
               onPointerDown={(e) => onRowPointerDown(e, i)}
               onPointerMove={onRowPointerMove}
               onPointerUp={(e) => onRowPointerUp(e, i)}
+              onPointerCancel={() => {
+                dragY.current = null;
+                setDrag(null);
+              }}
               onContextMenu={(e) => openMenu(e, scene)}
               onDoubleClick={() => startRename(scene)}
               onKeyDown={(e) => {
@@ -437,4 +540,4 @@ export function ScenesDrillIn({
       {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
     </div>
   );
-}
+});

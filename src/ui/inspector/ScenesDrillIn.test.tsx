@@ -8,12 +8,13 @@ const scenes: SceneManagerRow[] = [
   { index: 2, name: "Outro", durationMs: 500, hasDoc: false },
 ];
 
-function render(busy = false, canAddScenes = true) {
+function render(busy = false, canAddScenes = true, viewedIndex?: number) {
   return renderToStaticMarkup(
     <ScenesDrillIn
       scenes={scenes}
       busy={busy}
       canAddScenes={canAddScenes}
+      viewedIndex={viewedIndex}
       onBack={vi.fn()}
       onReorder={vi.fn()}
       onDuplicate={vi.fn()}
@@ -74,5 +75,20 @@ describe("ScenesDrillIn", () => {
     const html = render();
     expect(html.match(/class="scene-manager-row"/g)).toHaveLength(3);
     expect(html).toContain("0:00.50");
+  });
+
+  it("marks the scene under the playhead apart from the selection", () => {
+    const html = render(false, true, 1);
+    const rows = html.match(/<div role="option"[^>]*>/g) ?? [];
+    expect(rows).toHaveLength(3);
+    expect(rows[1]).toContain('aria-current="true"');
+    expect(rows[1]).toContain('class="scene-manager-row viewed"');
+    expect(rows[1]).toContain('aria-selected="false"');
+    expect(rows[0]).not.toContain("aria-current");
+    expect(rows[2]).not.toContain("viewed");
+  });
+
+  it("marks no row before the playhead has a scene", () => {
+    expect(render()).not.toContain("aria-current");
   });
 });
