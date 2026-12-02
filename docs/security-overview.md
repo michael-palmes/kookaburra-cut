@@ -1,6 +1,6 @@
 # Security overview
 
-Describes version 0.25.1. Three changes since 0.24.0: live website scenes are
+Describes version 0.26.0. Three changes since 0.24.0: live website scenes are
 removed, so this page lists nothing they brought; on 0.24.0
 `DisableLiveWebsites` turns them off
 ([mdm.md, "Retired keys"](./mdm.md#retired-keys)). And Claude is off until a

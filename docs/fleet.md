@@ -1,6 +1,6 @@
 # Kookaburra Cut on managed Macs
 
-Describes version 0.25.1. Three changes since 0.24.0: live website scenes are
+Describes version 0.26.0. Three changes since 0.24.0: live website scenes are
 removed, so nothing here covers them
 ([mdm.md, "Retired keys"](./mdm.md#retired-keys) for Macs still on 0.24.0 or
 earlier). Claude is off until a person turns it on, where on 0.24.0 only
