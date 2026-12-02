@@ -1,6 +1,6 @@
 # Security policy
 
-**As of version 0.25.1.** This file describes that version. Older versions
+**As of version 0.26.0.** This file describes that version. Older versions
 have less: 0.24.0 and 0.23.0 can open a website a person allows in a scene,
 with `DisableLiveWebsites` and `AllowedWebsiteOrigins` as their locks, stamp
 the agent kit and serve the bridge from the first launch unless

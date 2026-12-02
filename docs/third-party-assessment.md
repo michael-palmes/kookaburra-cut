@@ -1,6 +1,6 @@
 # Third-party assessment
 
-**Version:** 0.25.1.
+**Version:** 0.26.0.
 
 For the security team that must assess Kookaburra Cut before it is allowed on
 corporate Macs. It covers the two audits such an assessment usually asks for,

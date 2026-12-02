@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-02
+
+### Added
+
+- Add a scene has a From a project source. Pick another project, tick one or more of its scenes and they are copied in after the scene you chose, in their original order. The other project is never changed. It is also in ⌘K and behind the Scenes manager's Copy from button.
+- The Scenes list follows the scene on stage. It marks that scene and scrolls to it as the film plays, and dragging rows near the list's edge scrolls it. The Scene tab says where you are, as in "Scene 12 of 67".
+- Hovering a cut-short scene name on the playback bar shows the full name.
+- Clicking a project's path in the title bar copies the folder's path.
+
 ### Changed
 
 - Long projects use less memory in the editor and Present. A scene's images
@@ -14,6 +23,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Present no longer stutters the first time it shows each 3D stage slide.
   The next slide prepares its shaders while the current one holds, and
   changing slides redraws only the slides that move.
+- Edit with Claude sits on the right of the title bar, beside Present. Long project names and paths shrink instead of pushing the buttons aside.
+- A duplicated project, and each project a pack import adds, goes to the top of the project list straight away instead of waiting to be opened once.
+- The 3D engine is three r187. Lit 3D surfaces render slightly differently, so a film with devices or staged scenes exports with slightly different pixels from 0.25.1. A film with no lit 3D surface exports as before.
+
+### Fixed
+
+- A project with a colour LUT could fail to export or verify. The preview now waits for the LUT before it draws.
+- A scene effect saved without its amount (a lens with no intensity, say) no longer breaks the picture across a transition into a scene without it.
+- Saving a video edit no longer shifts some numbers by a hair each time it is read and written.
+- A template manifest whose cover points past its last still is now reported in the app, as the native side already did.
+- A setting locked by your organisation keeps its text readable in a narrow window: the Managed badge drops under the text instead of squeezing it.
+
+### Security
+
+- Copying a scene between projects, in either direction or from a preset, now refuses a scene, settings file or asset that links outside its project folder, and checks everything before it writes.
+- `curve25519-dalek` is 5.1.0, which fixes RUSTSEC-2026-0620: wrong results on Intel processors with AVX-512. The app ships for Apple silicon only, so no release was affected.
+- `cross-spawn` is 7.1.2, which fixes GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f, a command injection on Windows in a build-time tool. The Mac app never ran it.
+- `zip`, which reads and writes `.kbpack` files, is 9.8.2 with stricter checks on an archive's end record and headers.
 
 ## [0.25.1] - 2026-11-30
 
