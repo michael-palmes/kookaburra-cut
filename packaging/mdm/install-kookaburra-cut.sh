@@ -2,8 +2,8 @@
 # Installs Kookaburra Cut from its release DMG once the pinned SHA-256 and Developer ID team check out (docs/fleet-deployment.md).
 set -euo pipefail
 
-VERSION="${4:-0.25.1}"
-DMG_SHA256="${5:-fa6b1549d538c6b90762fd58155b3ef6778facb0e378d38e670e5c4a8497dfc2}"
+VERSION="${4:-0.26.0}"
+DMG_SHA256="${5:-e248282fb29266d2832aa9f83a91750a4c31eb875e06c9960bb442a4d1102cee}"
 BASE_URL="${6:-https://github.com/michael-palmes/kookaburra-cut/releases/download/v$VERSION}"
 
 TEAM_ID="Q4B8N8ZKA2"
