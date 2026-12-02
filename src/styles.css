@@ -2659,6 +2659,19 @@ button.beat-status {
   margin-left: 0;
 }
 
+.setup-row:has(> .managed-lock) {
+  --setup-icon-room: calc(16px + var(--space-5));
+}
+
+.settings-row.setup-row:has(> .managed-lock) > .settings-row-text {
+  flex-basis: min(16rem, 100% - var(--setup-icon-room));
+}
+
+.settings-row.setup-row > .managed-lock {
+  max-width: calc(100% - var(--setup-icon-room));
+  margin-left: var(--setup-icon-room);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .setup-choice {
     transition: none;
@@ -5612,6 +5625,20 @@ button.beat-status {
   font-size: var(--text-xs);
   color: var(--text-secondary);
   white-space: nowrap;
+}
+
+.settings-row:has(> .managed-lock) {
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+
+.settings-row:has(> .managed-lock) > .settings-row-text {
+  flex: 1 1 min(16rem, 100%);
+}
+
+.settings-row > .managed-lock {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .settings-error {
