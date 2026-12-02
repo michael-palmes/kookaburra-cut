@@ -48,6 +48,7 @@ export interface CommandContext {
     removeSoundtrack: () => void;
     toggleClaude: () => void;
     addScene: () => void;
+    addSceneFromProject: () => void;
     editScene: () => void;
     setAspect: (name: AspectName) => void;
     togglePlay: () => void;
@@ -143,6 +144,14 @@ export function buildCommands(ctx: CommandContext): Command[] {
       keywords: ["new", "scene", "preset", "insert"],
       enabled: editor && ctx.editable && ctx.canAddScenes && !ctx.exporting,
       run: a.addScene,
+    },
+    {
+      id: "scene.addFromProject",
+      title: "Add scenes from a project…",
+      group: "Project",
+      keywords: ["copy", "import", "reuse", "scene", "project", "deck"],
+      enabled: editor && ctx.editable && ctx.canAddScenes && !ctx.exporting,
+      run: a.addSceneFromProject,
     },
     {
       id: "scene.edit",

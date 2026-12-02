@@ -1692,6 +1692,15 @@ fn scene_thumbs_dir(root: &Path, slug: &str) -> PathBuf {
     root.join(STATE_DIR_NAME).join("scene-thumbs").join(slug)
 }
 
+/// The cached thumb folder for a project id, for listings that read thumbs without loading the project.
+pub(crate) fn scene_thumbs_dir_for(
+    app: &AppHandle,
+    state: &State<'_, SettingsState>,
+    id: &str,
+) -> Result<PathBuf, String> {
+    Ok(scene_thumbs_dir(&require_root(app, state)?, &project_cache_key(id)?))
+}
+
 /// Content stamp for one scene's thumb: its module plus its sidecar. Deliberately narrower than `project_fingerprint`, which moves on every insert (project.json) and so invalidated every thumb at once.
 fn scene_source_stamp(scenes: &Path, stem: &str) -> String {
     use std::collections::hash_map::DefaultHasher;

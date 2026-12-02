@@ -61,8 +61,8 @@ export interface ScenesDrillInProps {
   onDelete: (indices: number[]) => void;
   /** Open the copy-to-project drill for the given selection (the host routes the request). */
   onCopyToProject: (indices: number[]) => void;
-  /** Open the copy-from-project drill (selection-independent, so it seats apart on the left). */
-  onCopyFromProject: () => void;
+  /** Open Add a scene on From a project, placed like Add a scene. */
+  onCopyFromProject: (position: number) => void;
   /** Open the preset gallery, inserting at this manifest index (the host mounts PresetGalleryModal). */
   onInsertPreset: (position: number) => void;
   /** Save one scene into the preset library (the host mounts SavePresetModal, which owns the write). */
@@ -479,7 +479,11 @@ const ScenesDrillInView = memo(function ScenesDrillInView({
               className="btn btn-left"
               disabled={busy}
               title="Copy scenes from another project"
-              onClick={onCopyFromProject}
+              onClick={() =>
+                onCopyFromProject(
+                  selection.length > 0 ? selection[selection.length - 1] + 1 : scenes.length,
+                )
+              }
             >
               <SceneMenuIcon id="copy-from-project" />
               Copy from…

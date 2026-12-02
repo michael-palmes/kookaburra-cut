@@ -85,6 +85,29 @@ Source typography, lighting, display transform and frame defaults are retained
 for editing the saved preset, but do not replace the destination's defaults.
 Scene-level overrides remain explicit and travel with the scene.
 
+## Scenes from another project
+
+Add a scene's rail ends with From a project, the reverse of Copy to project. It
+lists the workspace's other projects, newest edit first, under the header search.
+Opening one shows its scenes in manifest order as poster cards; tick one or more
+(shift-tick for a range, or Select all) and the footer names the count and gap.
+The Scenes manager's Copy from button opens the same view.
+
+Posters are the thumbs that project's own pickers cached (`list_project_scenes`
+reads them with the names and themes, never loading the project); a scene without
+one shows its name. Nothing of the source project's scene code runs until the
+copy, which asks for its trust first.
+
+Copies run through `copy_scene_to_project`, the same command as Copy to project
+and preset insertion, one scene at a time in source order into consecutive gaps.
+Each brings only the assets it references, gets a fresh file stem, scene id and
+any clashing asset name, and leaves the source untouched. A scene whose module
+resolves outside its project is listed as unavailable; one whose sidecar or asset
+does fails closed at copy with its reason, while the rest still land. The first
+copy is selected.
+A scene without a sidecar theme takes on the open project's theme, and the footer
+says so when the two projects' themes differ.
+
 ## Template contract
 
 A template is a project folder with a `template.json`; the schema lives in

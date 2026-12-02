@@ -30,7 +30,7 @@ export interface InspectorOverviewSelection {
 export type PreviewQuality = "full" | "balanced" | "performance";
 
 /** The scene wizards SceneWizardHost opens. */
-export type SceneWizardRequest = "new-scene" | "edit-scene";
+export type SceneWizardRequest = "new-scene" | "new-scene-from-project" | "edit-scene";
 
 const QUALITY_KEY = "kookaburra:preview-quality";
 const DETAILED_LANE_KEY = "kookaburra:detailed-animation-view";
