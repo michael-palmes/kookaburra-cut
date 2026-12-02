@@ -6339,6 +6339,131 @@ button.beat-status {
   opacity: 1;
 }
 
+.add-scene-source {
+  margin-top: var(--space-5);
+  padding-top: 0;
+}
+
+.from-project-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.from-project-list > li {
+  display: flex;
+  min-width: 0;
+}
+
+.from-project-list > li > .add-scene-card {
+  flex: 1;
+}
+
+.from-project-body {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.from-project-meta {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.from-project-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.from-project {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+}
+
+.from-project-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.from-project-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 590;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.from-project-count {
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.from-project-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4) var(--space-5);
+  background: linear-gradient(160deg, var(--surface-raised), var(--surface-recessed));
+}
+
+.from-project-placeholder-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: calc(12.5px * var(--text-scale));
+  font-weight: 590;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--text-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.from-project-number {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  min-width: 18px;
+  padding: 1px 5px;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-secondary);
+  background: var(--surface-overlay);
+  border-radius: var(--radius-xs);
+}
+
+.from-project-scene.blocked {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.from-project-scene.blocked:hover {
+  border-color: var(--border-default);
+}
+
+.add-scene-outcome ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
 .add-scene-empty {
   display: flex;
   flex-direction: column;

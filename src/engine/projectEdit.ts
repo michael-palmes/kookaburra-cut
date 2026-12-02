@@ -139,10 +139,26 @@ export function copySceneToProject(
   );
 }
 
-/** Another project's scenes for the copy-from picker: manifest order, sidecar display names with the file-stem fallback. */
-export function listProjectScenes(
-  slug: string,
-): Promise<{ index: number; file: string; name: string; durationMs: number }[]> {
+export interface SceneListing {
+  index: number;
+  file: string;
+  stem: string;
+  name: string;
+  durationMs: number;
+  /** The sidecar's own theme, which a copy keeps. */
+  themeId: string | null;
+  /** That project's cached picker thumb (absolute path), when it has one. */
+  thumb: string | null;
+  problem: string | null;
+}
+
+export interface ProjectSceneListing {
+  themeId: string | null;
+  scenes: SceneListing[];
+}
+
+/** Another project's scenes without loading it: manifest order, sidecar display names with the file-stem fallback, and the thumbs its own pickers cached. */
+export function listProjectScenes(slug: string): Promise<ProjectSceneListing> {
   return invoke("list_project_scenes", { slug });
 }
 

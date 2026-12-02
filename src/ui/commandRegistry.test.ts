@@ -44,6 +44,7 @@ function ctx(overrides: Partial<CommandContext> = {}): CommandContext {
       removeSoundtrack: noop,
       toggleClaude: noop,
       addScene: noop,
+      addSceneFromProject: noop,
       editScene: noop,
       setAspect: noop,
       togglePlay: noop,
@@ -83,6 +84,7 @@ describe("buildCommands (the vocabulary pin)", () => {
       "scene.still.add",
       // The scene wizards outlived the terminal rail that used to host them.
       "scene.add",
+      "scene.addFromProject",
       "scene.edit",
       // Relocated rail Music menu: the inspector and the palette both own it now.
       "project.soundtrack.set",
@@ -101,6 +103,7 @@ describe("buildCommands (the vocabulary pin)", () => {
       buildCommands(ctx({ canAddScenes: false })).map((c) => [c.id, c.enabled] as const),
     );
     expect(byId["scene.add"]).toBe(false);
+    expect(byId["scene.addFromProject"]).toBe(false);
     expect(byId["scene.edit"]).toBe(true);
   });
 

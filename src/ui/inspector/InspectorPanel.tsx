@@ -24,7 +24,7 @@ import { projectRows } from "../inspectorOptions";
 import { MediaBrowser } from "../MediaBrowser";
 import { mediaCardMenu } from "../mediaCardMenu";
 import { DuplicateSceneDialog } from "../PlaybackBar";
-import { PresetGalleryModal } from "../PresetGalleryModal";
+import { type AddSceneSource, PresetGalleryModal } from "../PresetGalleryModal";
 import { SavePresetModal } from "../SavePresetModal";
 import {
   builtinThemeChoices,
@@ -43,7 +43,6 @@ import { MotionBlurProjectFields, motionBlurRowValue } from "./MotionBlurFields"
 import { MotionBlurIcon } from "./MotionBlurIcon";
 import { MusicDrillIn } from "./MusicDrillIn";
 import { ProjectCopyDrill } from "./ProjectCopyDrill";
-import { ProjectCopyFromDrill } from "./ProjectCopyFromDrill";
 import { ActionRow, DrillBack, PopoverChoice, RowIcon, ToggleRow } from "./rows";
 import { ScenesDrillIn } from "./ScenesDrillIn";
 import { SceneTab } from "./SceneTab";
@@ -147,7 +146,6 @@ export function InspectorPanel({
   onSetRenderSettings,
   onSetTypography,
   onScenesCopied,
-  onScenesCopiedFrom,
 }: {
   project: LoadedProject;
   aspect: AspectName;
@@ -211,8 +209,6 @@ export function InspectorPanel({
   onSetTypography: (headline: string | null, body: string | null, chart: string | null) => void;
   /** Every scene in a Copy-to-project run landed; App toasts. */
   onScenesCopied: (destName: string, count: number) => void;
-  /** Every scene in a Copy-from-project run landed; App reloads this project and toasts. */
-  onScenesCopiedFrom: (sourceName: string, count: number) => void;
 }) {
   // Editability, not tree: a template or preset opened from the Library edits exactly like a project.
   const editable = isEditableProjectId(project.id);
@@ -380,6 +376,7 @@ export function InspectorPanel({
   const [duplicating, setDuplicating] = useState<number | null>(null);
   // The Scenes drill-in's preset flows: the gallery's target index, and the scene being saved.
   const [insertingPreset, setInsertingPreset] = useState<number | null>(null);
+  const [insertSource, setInsertSource] = useState<AddSceneSource>("presets");
   const [savingPreset, setSavingPreset] = useState<number | null>(null);
   const [fontSlot, setFontSlot] = useState<TypographySlot>("headline");
   /** The slot's effective font: the manifest override when set, else the (already-overridden) resolved theme's face; charts fall back to the body face, which is what their labels take unset. */
@@ -638,18 +635,6 @@ export function InspectorPanel({
             onPatch={onPatchAudio}
             onPreview={onPreviewAudio}
           />
-        ) : (tab === "project" || !editable) &&
-          drillIn === "project.scenes.copyFrom" &&
-          canAddScenes &&
-          editable ? (
-          <ProjectCopyFromDrill
-            slug={nativeProjectSlug(project.id)}
-            onBack={() => setDrillIn(null)}
-            onDone={(sourceName, count) => {
-              setDrillIn(null);
-              onScenesCopiedFrom(sourceName, count);
-            }}
-          />
         ) : (tab === "project" || !editable) && drillIn === "project.scenes" && editable ? (
           <>
             <ScenesDrillIn
@@ -682,8 +667,14 @@ export function InspectorPanel({
                 void onDeleteScenes(indices).finally(() => setScenesBusy(false));
               }}
               onCopyToProject={requestSceneCopy}
-              onCopyFromProject={() => setDrillIn("project.scenes.copyFrom")}
-              onInsertPreset={setInsertingPreset}
+              onCopyFromProject={(position) => {
+                setInsertSource("projects");
+                setInsertingPreset(position);
+              }}
+              onInsertPreset={(position) => {
+                setInsertSource("presets");
+                setInsertingPreset(position);
+              }}
               onSaveAsPreset={setSavingPreset}
               onStills={onSceneStills}
             />
@@ -704,6 +695,7 @@ export function InspectorPanel({
                 slug={nativeProjectSlug(project.id)}
                 project={project}
                 position={insertingPreset}
+                initialSource={insertSource}
                 // A new scene file, so the whole project reloads; the host selects it when it takes the file.
                 onDone={(inserted) => {
                   setInsertingPreset(null);

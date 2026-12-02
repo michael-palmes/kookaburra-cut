@@ -3432,14 +3432,6 @@ export default function App() {
                   message: `Copied ${count} scene${count === 1 ? "" : "s"} to ${destName}`,
                 })
               }
-              onScenesCopiedFrom={(sourceName, count) => {
-                bumpWorkspaceReloadToken();
-                setLoadNonce((n) => n + 1);
-                setToast({
-                  kind: "success",
-                  message: `Copied ${count} scene${count === 1 ? "" : "s"} from ${sourceName}`,
-                });
-              }}
             />
           )}
         </div>
@@ -3687,6 +3679,8 @@ export default function App() {
               removeSoundtrack: () => void handleRemoveSoundtrack(),
               toggleClaude,
               addScene: () => useUiStore.getState().requestSceneWizard("new-scene"),
+              addSceneFromProject: () =>
+                useUiStore.getState().requestSceneWizard("new-scene-from-project"),
               editScene: () => useUiStore.getState().requestSceneWizard("edit-scene"),
               setAspect: (name) => setFormat(FORMATS[name]),
               togglePlay,

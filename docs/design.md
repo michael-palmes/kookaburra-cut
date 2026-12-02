@@ -492,6 +492,10 @@ Resolution (e.g. 4K) sits in an adjacent dropdown. Changing aspect re-letterboxe
   `--surface-elevated` + `--elev-popover`; the drop indicator is a 2px `--accent` insertion line
   between cards.
 - **Add scene**: a dashed `--border-strong` "+" card at the end of the list.
+- **Add a scene picker**: preset cards are single-select (a radio group); From a project's scene
+  cards are multi-select checkboxes in the same card, with a tick, a source position badge and
+  a centred name tile when a scene has no cached poster. Unavailable scenes dim, stay in place
+  and carry their reason. The footer's primary action names the count and the gap.
 
 ### 8.7 Export dialog & progress
 

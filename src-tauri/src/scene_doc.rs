@@ -1074,23 +1074,29 @@ fn copy_scene_assets(
         }
     }
 
-    let mut replacements = Vec::new();
+    let mut sources = Vec::new();
     for rel in refs {
-        let local = project.join(&rel);
-        let src_path = if local.is_file() {
-            local
+        let present = |root: &Path, rel: &str| std::fs::symlink_metadata(root.join(rel)).is_ok();
+        let (root, src_rel) = if present(project, &rel) {
+            (project, rel.as_str())
         } else {
-            sample_pool
-                .zip(
-                    rel.strip_prefix("assets/")
-                        .filter(|name| !name.contains('/')),
-                )
-                .map(|(pool, name)| pool.join(name))
-                .unwrap_or(local)
+            match sample_pool.zip(
+                rel.strip_prefix("assets/")
+                    .filter(|name| !name.contains('/')),
+            ) {
+                Some((pool, name)) if present(pool, name) => (pool, name),
+                _ => continue,
+            }
         };
-        if !src_path.is_file() {
-            continue;
+        let src_path = require_inside(root, src_rel)
+            .map_err(|_| format!("{rel} points outside its project"))?;
+        if src_path.is_file() {
+            sources.push((rel, src_path));
         }
+    }
+
+    let mut replacements = Vec::new();
+    for (rel, src_path) in sources {
         let (dir_rel, name) = rel.rsplit_once('/').unwrap_or(("assets", rel.as_str()));
         let dest_dir = dest.join(dir_rel);
         let mut dest_path = dest_dir.join(name);
@@ -1261,10 +1267,14 @@ fn copy_named_scene_between(
     if !file.starts_with("scenes/") || file.contains("..") {
         return Err(format!("invalid scene path: {file:?}"));
     }
-    let mut tsx =
-        std::fs::read_to_string(project.join(&file)).map_err(|e| format!("reading {file}: {e}"))?;
+    let mut tsx = std::fs::read_to_string(require_inside(project, &file)?)
+        .map_err(|e| format!("reading {file}: {e}"))?;
     let doc_file_src = file.replace(".tsx", ".json");
-    let mut doc = match std::fs::read_to_string(project.join(&doc_file_src)) {
+    let doc_path = project.join(&doc_file_src);
+    if std::fs::symlink_metadata(&doc_path).is_ok() {
+        require_inside(project, &doc_file_src)?;
+    }
+    let mut doc = match std::fs::read_to_string(&doc_path) {
         Ok(text) => Some(
             serde_json::from_str::<Value>(&text)
                 .map_err(|e| format!("scene doc isn't valid JSON: {e}"))?,
@@ -1450,47 +1460,127 @@ fn inherit_preset_context(doc: &mut Option<Value>, manifest: &Value) {
 pub struct SceneListing {
     pub index: usize,
     pub file: String,
+    pub stem: String,
     pub name: String,
     pub duration_ms: u64,
+    /// The sidecar's own theme, which a copy keeps whatever the destination's theme.
+    pub theme_id: Option<String>,
+    /// The cached picker thumb, when that project has one for this scene.
+    pub thumb: Option<String>,
+    pub problem: Option<String>,
 }
 
-/// List another project's scenes without loading it: manifest order, sidecar display names with the file-stem fallback (the loaded-project derivation).
-#[tauri::command]
-pub fn list_project_scenes(
-    app: AppHandle,
-    state: State<'_, SettingsState>,
-    slug: String,
-) -> Result<Vec<SceneListing>, String> {
-    let project = workspace::project_dir(&app, &state, &slug)?;
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSceneListing {
+    pub theme_id: Option<String>,
+    pub scenes: Vec<SceneListing>,
+}
+
+/// Refuses a source path that resolves outside its project folder (a link, or a missing file).
+fn require_inside(root: &Path, rel: &str) -> Result<PathBuf, String> {
+    let path = root.join(rel);
+    let inside = root
+        .canonicalize()
+        .ok()
+        .zip(path.canonicalize().ok())
+        .is_some_and(|(root, real)| real.starts_with(root));
+    if inside {
+        Ok(path)
+    } else if path.exists() || std::fs::symlink_metadata(&path).is_ok() {
+        Err(format!("{rel} points outside its project"))
+    } else {
+        Err(format!("{rel} is missing"))
+    }
+}
+
+fn valid_scene_file(file: &str) -> Result<(), String> {
+    let name = file.strip_prefix("scenes/").unwrap_or("");
+    if name.is_empty() || name.contains('/') || name.contains("..") || !name.ends_with(".tsx") {
+        return Err(format!("invalid scene path: {file:?}"));
+    }
+    Ok(())
+}
+
+fn list_scenes_in(project: &Path, thumbs: Option<&Path>) -> Result<ProjectSceneListing, String> {
     let text = std::fs::read_to_string(project.join(MANIFEST_FILENAME))
-        .map_err(|e| format!("reading {slug}/project.json: {e}"))?;
+        .map_err(|e| format!("reading project.json: {e}"))?;
     let manifest: Value =
         serde_json::from_str(&text).map_err(|e| format!("project.json isn't valid JSON: {e}"))?;
     let scenes = manifest
         .get("scenes")
         .and_then(Value::as_array)
         .ok_or("project.json has no scenes array")?;
-    Ok(scenes
+    let text_of = |value: Option<&Value>| {
+        value
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    };
+    let scenes = scenes
         .iter()
         .enumerate()
         .map(|(index, entry)| {
             let file = entry.get("file").and_then(Value::as_str).unwrap_or("");
-            let stem = file.trim_start_matches("scenes/").trim_end_matches(".tsx");
-            let doc_name = std::fs::read_to_string(project.join(file.replace(".tsx", ".json")))
+            let stem = file
+                .trim_start_matches("scenes/")
+                .trim_end_matches(".tsx")
+                .to_string();
+            let checked = valid_scene_file(file).and_then(|()| require_inside(project, file));
+            let doc_file = file.replace(".tsx", ".json");
+            let checked =
+                checked.and_then(
+                    |path| match std::fs::symlink_metadata(project.join(&doc_file)) {
+                        Ok(_) => require_inside(project, &doc_file).map(|_| path),
+                        Err(_) => Ok(path),
+                    },
+                );
+            let doc = checked.as_ref().ok().and_then(|_| {
+                std::fs::read_to_string(project.join(&doc_file))
+                    .ok()
+                    .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            });
+            let thumb = checked
+                .as_ref()
                 .ok()
-                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-                .and_then(|doc| doc.get("name").and_then(Value::as_str).map(str::to_string));
+                .and(thumbs)
+                .filter(|_| !stem.contains('/'))
+                .map(|dir| dir.join(format!("{stem}.png")))
+                .filter(|path| path.is_file())
+                .map(|path| path.to_string_lossy().into_owned());
             SceneListing {
                 index,
                 file: file.to_string(),
-                name: doc_name.unwrap_or_else(|| stem.to_string()),
+                name: text_of(doc.as_ref().and_then(|d| d.get("name")))
+                    .unwrap_or_else(|| stem.clone()),
+                stem,
                 duration_ms: entry
                     .get("durationMs")
                     .and_then(Value::as_u64)
                     .unwrap_or(DEFAULT_SCENE_DURATION_MS),
+                theme_id: text_of(doc.as_ref().and_then(|d| d.get("themeId"))),
+                thumb,
+                problem: checked.err(),
             }
         })
-        .collect())
+        .collect();
+    Ok(ProjectSceneListing {
+        theme_id: text_of(manifest.get("themeId")),
+        scenes,
+    })
+}
+
+/// List another project's scenes without loading it: manifest order, sidecar display names with the file-stem fallback (the loaded-project derivation), and the thumbs its own pickers cached.
+#[tauri::command]
+pub fn list_project_scenes(
+    app: AppHandle,
+    state: State<'_, SettingsState>,
+    slug: String,
+) -> Result<ProjectSceneListing, String> {
+    let project = workspace::project_dir(&app, &state, &slug)?;
+    let thumbs = workspace::scene_thumbs_dir_for(&app, &state, &slug).ok();
+    list_scenes_in(&project, thumbs.as_deref()).map_err(|e| format!("{slug}: {e}"))
 }
 
 /// Set a project's project-level theme (`project.json.themeId`, atomic), the New-project theme step and the main-window theme mode; the id is either a bundled `kookaburra-*` or a workspace `ws:<slug>`, the frontend resolves (and degrades) it on load.
@@ -3744,5 +3834,279 @@ mod live_edit_tests {
         assert!(guard_insert(&scenes, 0, Some("scenes/01-a.tsx"), Some(2), None).is_ok());
         assert!(guard_insert(&scenes, 0, Some("scenes/02-b.tsx"), None, None).is_err());
         assert!(guard_insert(&scenes, 0, None, Some(1), Some("scenes/01-a.tsx")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod copy_from_project_tests {
+    use super::{atomic_write_json, copy_scene_between, list_scenes_in};
+    use serde_json::{json, Value};
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    struct Workspace {
+        root: PathBuf,
+    }
+
+    impl Workspace {
+        fn new() -> Self {
+            static NEXT: AtomicU32 = AtomicU32::new(0);
+            let root = std::env::temp_dir().join(format!(
+                "kookaburra-copy-from-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            std::fs::create_dir_all(&root).unwrap();
+            Self { root }
+        }
+
+        fn project(&self, slug: &str, theme: &str, scenes: &[(&str, &str, &str)]) -> PathBuf {
+            let dir = self.root.join(slug);
+            std::fs::create_dir_all(dir.join("scenes")).unwrap();
+            std::fs::create_dir_all(dir.join("assets")).unwrap();
+            let mut entries = Vec::new();
+            for (stem, name, body) in scenes {
+                std::fs::write(
+                    dir.join(format!("scenes/{stem}.tsx")),
+                    format!("export default defineScene({{ id: '{stem}', durationMs: 4000, Scene() {{ {body} }} }});"),
+                )
+                .unwrap();
+                atomic_write_json(
+                    &dir.join(format!("scenes/{stem}.json")),
+                    &json!({ "version": 8, "name": name }),
+                )
+                .unwrap();
+                entries.push(json!({ "file": format!("scenes/{stem}.tsx"), "durationMs": 4000 }));
+            }
+            atomic_write_json(
+                &dir.join("project.json"),
+                &json!({ "version": 2, "themeId": theme, "scenes": entries }),
+            )
+            .unwrap();
+            dir
+        }
+    }
+
+    impl Drop for Workspace {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    fn files(dir: &Path) -> Vec<String> {
+        let manifest: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join("project.json")).unwrap())
+                .unwrap();
+        manifest["scenes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["file"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    fn name_of(dir: &Path, file: &str) -> String {
+        let doc: Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join(file.replace(".tsx", ".json"))).unwrap(),
+        )
+        .unwrap();
+        doc["name"].as_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn lists_names_themes_thumbs_and_unsafe_scenes_without_loading() {
+        let ws = Workspace::new();
+        let source = ws.project(
+            "highlights",
+            "kookaburra-night",
+            &[("01-intro", "Intro", ""), ("02-stats", "Stats", "")],
+        );
+        let mut manifest: Value =
+            serde_json::from_str(&std::fs::read_to_string(source.join("project.json")).unwrap())
+                .unwrap();
+        manifest["scenes"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "file": "scenes/../../secret.tsx" }));
+        atomic_write_json(&source.join("project.json"), &manifest).unwrap();
+        atomic_write_json(
+            &source.join("scenes/02-stats.json"),
+            &json!({ "version": 8, "name": "Stats", "themeId": "kookaburra-paper" }),
+        )
+        .unwrap();
+        let thumbs = ws.root.join("thumbs");
+        std::fs::create_dir_all(&thumbs).unwrap();
+        std::fs::write(thumbs.join("01-intro.png"), b"png").unwrap();
+
+        let listing = list_scenes_in(&source, Some(&thumbs)).unwrap();
+        assert_eq!(listing.theme_id.as_deref(), Some("kookaburra-night"));
+        let names: Vec<_> = listing.scenes.iter().map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Intro", "Stats", "../../secret"]);
+        assert!(listing.scenes[0]
+            .thumb
+            .as_deref()
+            .is_some_and(|t| t.ends_with("01-intro.png")));
+        assert!(listing.scenes[1].thumb.is_none());
+        assert_eq!(
+            listing.scenes[1].theme_id.as_deref(),
+            Some("kookaburra-paper")
+        );
+        assert!(listing.scenes[0].problem.is_none());
+        assert!(listing.scenes[2].problem.is_some());
+        assert!(listing.scenes[2].thumb.is_none());
+    }
+
+    #[test]
+    fn a_linked_scene_module_is_listed_as_unsafe() {
+        let ws = Workspace::new();
+        let source = ws.project("highlights", "t", &[("01-intro", "Intro", "")]);
+        let outside = ws.root.join("outside.tsx");
+        std::fs::write(&outside, "export default 1;").unwrap();
+        std::fs::remove_file(source.join("scenes/01-intro.tsx")).unwrap();
+        std::os::unix::fs::symlink(&outside, source.join("scenes/01-intro.tsx")).unwrap();
+        let listing = list_scenes_in(&source, None).unwrap();
+        assert!(listing.scenes[0]
+            .problem
+            .as_deref()
+            .is_some_and(|p| p.contains("outside")));
+    }
+
+    #[test]
+    fn a_linked_sidecar_is_listed_as_unsafe() {
+        let ws = Workspace::new();
+        let source = ws.project("highlights", "t", &[("01-intro", "Intro", "")]);
+        let outside = ws.root.join("outside.json");
+        std::fs::write(&outside, r#"{"name":"Private"}"#).unwrap();
+        std::fs::remove_file(source.join("scenes/01-intro.json")).unwrap();
+        std::os::unix::fs::symlink(&outside, source.join("scenes/01-intro.json")).unwrap();
+        let listing = list_scenes_in(&source, None).unwrap();
+        assert_eq!(listing.scenes[0].name, "01-intro");
+        assert!(listing.scenes[0]
+            .problem
+            .as_deref()
+            .is_some_and(|p| p.contains("01-intro.json points outside")));
+    }
+
+    #[test]
+    fn picked_scenes_land_in_source_order_after_the_chosen_scene() {
+        let ws = Workspace::new();
+        let source = ws.project(
+            "highlights",
+            "t",
+            &[
+                ("01-a", "Alpha", ""),
+                ("02-b", "Bravo", ""),
+                ("03-c", "Charlie", ""),
+            ],
+        );
+        let dest = ws.project(
+            "product-tour",
+            "t",
+            &[("01-open", "Open", ""), ("02-close", "Close", "")],
+        );
+        let before: Vec<_> = files(&dest)
+            .iter()
+            .map(|f| std::fs::read(dest.join(f)).unwrap())
+            .collect();
+        for (offset, index) in [0usize, 2].into_iter().enumerate() {
+            let copied = copy_scene_between(
+                &source,
+                &dest,
+                index,
+                "highlights",
+                "product-tour",
+                Some(1 + offset),
+                None,
+            )
+            .unwrap();
+            assert_eq!(copied.index, 1 + offset);
+        }
+        let order: Vec<_> = files(&dest).iter().map(|f| name_of(&dest, f)).collect();
+        assert_eq!(order, ["Open", "Alpha", "Charlie", "Close"]);
+        assert_eq!(
+            [&files(&dest)[0], &files(&dest)[3]]
+                .iter()
+                .map(|f| std::fs::read(dest.join(f)).unwrap())
+                .collect::<Vec<_>>(),
+            before
+        );
+        assert_eq!(files(&source).len(), 3);
+    }
+
+    #[test]
+    fn clashing_names_ids_and_assets_get_fresh_ones() {
+        let ws = Workspace::new();
+        let source = ws.project(
+            "highlights",
+            "t",
+            &[("01-open", "Open", "return 'assets/logo.png';")],
+        );
+        std::fs::write(source.join("assets/logo.png"), b"theirs").unwrap();
+        let dest = ws.project("product-tour", "t", &[("01-open", "Open", "")]);
+        std::fs::write(dest.join("assets/logo.png"), b"ours").unwrap();
+
+        let copied =
+            copy_scene_between(&source, &dest, 0, "highlights", "product-tour", None, None)
+                .unwrap();
+        assert_ne!(copied.scene.file, "scenes/01-open.tsx");
+        assert_ne!(copied.scene.scene_id, "01-open");
+        assert_eq!(
+            std::fs::read(dest.join("assets/logo.png")).unwrap(),
+            b"ours"
+        );
+        assert_eq!(
+            std::fs::read(dest.join("assets/logo-2.png")).unwrap(),
+            b"theirs"
+        );
+        let tsx = std::fs::read_to_string(dest.join(&copied.scene.file)).unwrap();
+        assert!(tsx.contains("assets/logo-2.png"));
+        assert_eq!(
+            std::fs::read(source.join("assets/logo.png")).unwrap(),
+            b"theirs"
+        );
+    }
+
+    #[test]
+    fn only_referenced_assets_come_across() {
+        let ws = Workspace::new();
+        let source = ws.project(
+            "highlights",
+            "t",
+            &[("01-open", "Open", "return 'assets/used.png';")],
+        );
+        std::fs::write(source.join("assets/used.png"), b"a").unwrap();
+        std::fs::write(source.join("assets/unused.png"), b"b").unwrap();
+        let dest = ws.project("product-tour", "t", &[]);
+        copy_scene_between(&source, &dest, 0, "highlights", "product-tour", None, None).unwrap();
+        assert!(dest.join("assets/used.png").is_file());
+        assert!(!dest.join("assets/unused.png").exists());
+    }
+
+    #[test]
+    fn a_scene_whose_asset_links_outside_fails_closed_and_writes_nothing() {
+        let ws = Workspace::new();
+        let source = ws.project(
+            "highlights",
+            "t",
+            &[(
+                "01-open",
+                "Open",
+                "return ['assets/fine.png', 'assets/leak.png'];",
+            )],
+        );
+        std::fs::write(source.join("assets/fine.png"), b"a").unwrap();
+        let outside = ws.root.join("private.txt");
+        std::fs::write(&outside, b"secret").unwrap();
+        std::os::unix::fs::symlink(&outside, source.join("assets/leak.png")).unwrap();
+        let dest = ws.project("product-tour", "t", &[("01-a", "A", "")]);
+        let manifest = std::fs::read(dest.join("project.json")).unwrap();
+
+        let err = copy_scene_between(&source, &dest, 0, "highlights", "product-tour", None, None)
+            .unwrap_err();
+        assert!(err.contains("assets/leak.png"), "{err}");
+        assert_eq!(std::fs::read(dest.join("project.json")).unwrap(), manifest);
+        assert!(!dest.join("assets/fine.png").exists());
+        assert!(!dest.join("assets/leak.png").exists());
+        assert_eq!(std::fs::read_dir(dest.join("scenes")).unwrap().count(), 2);
     }
 }

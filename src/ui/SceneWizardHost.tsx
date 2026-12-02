@@ -60,8 +60,9 @@ export function SceneWizardHost({
   /** Open a wizard, painting cached thumbs immediately AND submitting the stale ones straight away: the render window captures in the background (never the editor's clock, which the old pipeline scrubbed), so by the placement step the fresh thumbs are usually already in. */
   const openSceneWizard = useCallback(
     (which: SceneWizardRequest) => {
-      if (!canAddScenes && which === "new-scene") return;
-      if (which === "new-scene") {
+      const adding = which === "new-scene" || which === "new-scene-from-project";
+      if (!canAddScenes && adding) return;
+      if (adding) {
         setNewScenePosition(sceneIndexAtPlayhead(scenesRef.current) + 1);
       }
       setWizard(which);
@@ -104,10 +105,11 @@ export function SceneWizardHost({
     useUiStore.getState().requestSceneWizard(null);
   }, [request, openSceneWizard]);
 
-  if (wizard === "new-scene" && canAddScenes) {
+  if ((wizard === "new-scene" || wizard === "new-scene-from-project") && canAddScenes) {
     return (
       <PresetGalleryModal
         slug={slug}
+        initialSource={wizard === "new-scene-from-project" ? "projects" : "presets"}
         position={newScenePosition}
         scenes={scenes}
         thumbs={thumbs}

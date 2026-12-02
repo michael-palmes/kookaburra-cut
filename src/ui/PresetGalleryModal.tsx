@@ -22,8 +22,21 @@ import {
   subscribePresets,
 } from "../engine/presets";
 import { type LoadedProject, sceneFileStem } from "../engine/project";
+import { copySceneToProject } from "../engine/projectEdit";
+import { ensureProjectTrusted, TrustDeniedError } from "../engine/projectTrust";
 import { ensureSceneThumbs, listCachedSceneThumbs } from "../engine/sceneThumbs";
 import { builtinThemes, defaultTheme } from "../theme/registry";
+import { AddSceneFromProject, FROM_PROJECT_ICON } from "./AddSceneFromProject";
+import {
+  type CopyOutcome,
+  copiedSummary,
+  copyPicks,
+  insertScenesLabel,
+  type PickedSource,
+  pickedInSourceOrder,
+  restyledCount,
+  restyleNote,
+} from "./fromProjectModel";
 import { gapFromPlacement, placementFromGap, placementText } from "./insertMath";
 import { LibraryModalHeader } from "./LibraryModalHeader";
 import { LibraryRailIcon, PRESET_CATEGORY_ICONS, railIcon } from "./libraryIcons";
@@ -36,6 +49,8 @@ import { useEscapeClose } from "./useEscapeClose";
 /** Add a scene: every entry point (playback bar, scene menus, the Scenes drill-in) raises this picker over the library catalogue and the native insertion path. One flat grid of app and user presets, a category rail that hides what the search empties, a My presets only switch, and the placement strip in the footer, where the primary action names the gap. */
 
 export type ChipId = PresetCategoryId | "all";
+
+export type AddSceneSource = "presets" | "projects";
 
 /** The grid's pool: everything by default, the user's own presets when the switch is on. */
 export function presetsForPool(entries: readonly PresetEntry[], mineOnly: boolean): PresetEntry[] {
@@ -156,6 +171,7 @@ export function PresetGalleryModal({
   project,
   scenes: suppliedScenes,
   thumbs: suppliedThumbs,
+  initialSource = "presets",
   onNeedThumbs,
   onDone,
   onCancel,
@@ -167,7 +183,9 @@ export function PresetGalleryModal({
   project?: LoadedProject;
   scenes?: WizardSceneInfo[];
   thumbs?: Record<string, string>;
+  initialSource?: AddSceneSource;
   onNeedThumbs?: () => void;
+  /** The first inserted scene, for reload and selection. */
   onDone: (inserted: { file: string; index: number; name: string }) => void;
   onCancel: () => void;
 }) {
@@ -201,6 +219,10 @@ export function PresetGalleryModal({
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<ChipId>("all");
   const [selected, setSelected] = useState<string | null>(null);
+  const [source, setSource] = useState<AddSceneSource>(initialSource);
+  const [openedProject, setOpenedProject] = useState<string | null>(null);
+  const [picks, setPicks] = useState<PickedSource | null>(null);
+  const [outcome, setOutcome] = useState<CopyOutcome | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -208,7 +230,9 @@ export function PresetGalleryModal({
   const refreshTicket = useRef(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  useEscapeClose(onCancel, !busy);
+  const landed = outcome && outcome.landed.length > 0 ? outcome.landed[0] : null;
+  const close = landed ? () => onDone(landed) : onCancel;
+  useEscapeClose(close, !busy);
 
   useEffect(() => {
     searchRef.current?.focus();
@@ -316,6 +340,54 @@ export function PresetGalleryModal({
     }
   };
 
+  const fromProject = source === "projects";
+  const pickedScenes = useMemo(() => (picks ? pickedInSourceOrder(picks) : []), [picks]);
+  const restyle = picks ? restyleNote(restyledCount(picks), pickedScenes.length) : null;
+
+  const insertPicked = async () => {
+    if (!picks || busy || pickedScenes.length === 0 || landed) return;
+    setBusy(true);
+    setError(null);
+    setOutcome(null);
+    try {
+      await ensureProjectTrusted(picks.slug, picks.name);
+    } catch (e) {
+      if (!(e instanceof TrustDeniedError)) setError(String(e));
+      setBusy(false);
+      return;
+    }
+    const at = project || suppliedScenes ? gapFromPlacement(placement, scenes.length) : position;
+    const result = await copyPicks({
+      sourceSlug: picks.slug,
+      destSlug: slug,
+      scenes: pickedScenes,
+      position: at,
+      positionFile: scenes[at]?.file,
+      copy: ({ slug: from, index, destSlug, position: to, guard }) =>
+        copySceneToProject(from, index, destSlug, to, guard),
+    });
+    if (result.failed.length === 0 && result.landed.length > 0) {
+      onDone(result.landed[0]);
+      return;
+    }
+    setOutcome(result);
+    setBusy(false);
+  };
+  const onPickedChange = useCallback((next: PickedSource | null) => setPicks(next), []);
+  const clearQuery = useCallback(() => setQuery(""), []);
+  const onOpenProject = useCallback((name: string | null) => {
+    setOpenedProject(name);
+    setQuery("");
+  }, []);
+  const showPresets = useCallback(() => {
+    setSource("presets");
+    setOpenedProject(null);
+    setQuery("");
+  }, []);
+  const submitPicked = useRef(insertPicked);
+  submitPicked.current = insertPicked;
+  const onSubmitPicked = useCallback(() => void submitPicked.current(), []);
+
   const onGridKeyDown = (e: React.KeyboardEvent) => {
     if (busy) return;
     const focusedId =
@@ -386,21 +458,32 @@ export function PresetGalleryModal({
           query={query}
           onQueryChange={setQuery}
           searchRef={searchRef}
-          searchLabel="Search presets"
-          placeholder="Search by name or purpose…"
+          searchLabel={
+            fromProject ? (openedProject ? "Search scenes" : "Search projects") : "Search presets"
+          }
+          placeholder={
+            fromProject
+              ? openedProject
+                ? `Search scenes in ${openedProject}…`
+                : "Search projects…"
+              : "Search by name or purpose…"
+          }
           busy={busy}
-          onClose={onCancel}
+          onClose={close}
         />
-        <div className="add-scene-body" inert={busy}>
+        <div className="add-scene-body" inert={busy || !!landed}>
           <div className="add-scene-rail">
             <fieldset className="add-scene-rail-list" aria-label="Preset categories">
               {rows.map((row) => (
                 <button
                   key={row.id}
                   type="button"
-                  className={`add-scene-cat${activeChip === row.id ? " selected" : ""}`}
-                  aria-pressed={activeChip === row.id}
-                  onClick={() => setChip(row.id)}
+                  className={`add-scene-cat${!fromProject && activeChip === row.id ? " selected" : ""}`}
+                  aria-pressed={!fromProject && activeChip === row.id}
+                  onClick={() => {
+                    if (fromProject) showPresets();
+                    setChip(row.id);
+                  }}
                 >
                   <span className="add-scene-cat-label">
                     {PRESET_CATEGORY_ICONS[row.id]}
@@ -410,7 +493,23 @@ export function PresetGalleryModal({
                 </button>
               ))}
             </fieldset>
-            <label className="add-scene-mine">
+            <button
+              type="button"
+              className={`add-scene-cat add-scene-source${fromProject ? " selected" : ""}`}
+              aria-pressed={fromProject}
+              onClick={() => {
+                if (fromProject) return;
+                setSource("projects");
+                setOpenedProject(null);
+                setQuery("");
+              }}
+            >
+              <span className="add-scene-cat-label">
+                {FROM_PROJECT_ICON}
+                <span>From a project</span>
+              </span>
+            </button>
+            <label className="add-scene-mine" hidden={fromProject}>
               <LibraryRailIcon id="presets" />
               <span className="add-scene-mine-label">My presets only</span>
               <span className="toggle-switch">
@@ -429,7 +528,17 @@ export function PresetGalleryModal({
             </label>
           </div>
           <div className="add-scene-results">
-            {visible.length === 0 ? (
+            {fromProject ? (
+              <AddSceneFromProject
+                destSlug={slug}
+                query={query}
+                onClearQuery={clearQuery}
+                onOpenProject={onOpenProject}
+                onPickedChange={onPickedChange}
+                onShowPresets={showPresets}
+                onSubmit={onSubmitPicked}
+              />
+            ) : visible.length === 0 ? (
               empty
             ) : (
               <div
@@ -453,7 +562,7 @@ export function PresetGalleryModal({
           </div>
         </div>
         <div className="add-scene-foot">
-          <div inert={busy}>
+          <div inert={busy || !!landed}>
             <SceneInsertTimeline
               scenes={scenes}
               thumbs={suppliedThumbs ?? cachedThumbs}
@@ -465,7 +574,24 @@ export function PresetGalleryModal({
               }}
             />
           </div>
-          {selected !== null && !active && (
+          {fromProject && restyle && !outcome && (
+            <p className="modal-hint" role="status">
+              {restyle}
+            </p>
+          )}
+          {outcome && (
+            <div className="add-scene-outcome" role="status">
+              <p className="modal-error">{copiedSummary(outcome)}</p>
+              <ul>
+                {outcome.failed.map((f) => (
+                  <li key={f.index}>
+                    <strong>{f.name}</strong>: {f.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!fromProject && selected !== null && !active && (
             <p className="modal-hint" role="status">
               The selected preset is no longer shown. Choose another preset or clear the filters.
             </p>
@@ -493,17 +619,38 @@ export function PresetGalleryModal({
               Drag the marker between scenes, or use ← →
             </span>
             <span className="add-scene-actions-spacer" />
-            <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy || !active}
-              onClick={() => void insert()}
-            >
-              {busy ? "Inserting…" : insertButtonLabel(active !== null, gap, names)}
-            </button>
+            {landed ? (
+              <button type="button" className="btn primary" onClick={close}>
+                Done
+              </button>
+            ) : (
+              <>
+                <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+                  Cancel
+                </button>
+                {fromProject ? (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={busy || pickedScenes.length === 0}
+                    onClick={() => void insertPicked()}
+                  >
+                    {busy
+                      ? "Copying…"
+                      : insertScenesLabel(pickedScenes.length, placementText(gap, names))}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    disabled={busy || !active}
+                    onClick={() => void insert()}
+                  >
+                    {busy ? "Inserting…" : insertButtonLabel(active !== null, gap, names)}
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
       </div>
