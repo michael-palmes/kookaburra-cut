@@ -100,7 +100,7 @@ pnpm package:signed    # local Developer ID sign + notarise + staple (needs the 
 pnpm package:dmg       # styled DMG only, from release/Kookaburra Cut.app (needs a GUI session)
 ```
 
-For native Computer Use verification, run `pnpm acceptance:app` and target only the full `.app` path it prints. Never use `Kookaburra Cut`, `com.mpalmes.kookaburracut` or `/Applications/Kookaburra Cut.app`; if the helper fails, stop rather than falling back.
+For native Computer Use verification, run `pnpm acceptance:app` and target only the full `.app` path it prints. Never use `Kookaburra Cut`, `com.mpalmes.kookaburracut` or `/Applications/Kookaburra Cut.app`; if the helper fails, stop rather than falling back. Each build is named after its branch (`Kookaburra Cut Acceptance <branch without its type/ prefix>`, the short SHA when detached, plus the worktree's hash token when another worktree's bundle holds that name) and its window title reads `Acceptance: <branch> @ <sha>`; the bundle id, throwaway workspace and clip cache stay keyed to the worktree, so a branch switch renames the app, removes its old-named bundles and keeps its workspace. Tell the user which window is yours with the helper's first output line.
 
 **Gate economy:** before a PR, run `pnpm ready` once, after the last code
 change (code review fixes included, see "Code review"). It maps the diff to
