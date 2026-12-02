@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type BrandSummary, listBrands, useProjectBrand } from "../../engine/brands";
 import { useClockStore } from "../../engine/clock";
 import { type AspectName, aspectLabel, FORMATS } from "../../engine/format";
@@ -232,6 +232,17 @@ export function InspectorPanel({
 
   // The Scene tab follows the playhead's dominant scene (decision 2); same derive-don't-subscribe selector the EditBar uses.
   const sceneIndex = useClockStore((s) => activeSceneIndex(project.slots, s.currentMs));
+  const sceneRows = useMemo(
+    () =>
+      project.slots.map((slot, i) => ({
+        index: i,
+        name: project.sceneDocs[i]?.name ?? sceneFileStem(project.sceneFiles[i]),
+        durationMs: slot.durationMs,
+        hasDoc: !!project.sceneDocs[i],
+        stillsExcluded: project.sceneDocs[i]?.stills?.exclude === true,
+      })),
+    [project.slots, project.sceneDocs, project.sceneFiles],
+  );
 
   useEffect(() => {
     let previous = activeSceneIndex(project.slots, useClockStore.getState().currentMs);
@@ -642,13 +653,8 @@ export function InspectorPanel({
         ) : (tab === "project" || !editable) && drillIn === "project.scenes" && editable ? (
           <>
             <ScenesDrillIn
-              scenes={project.slots.map((slot, i) => ({
-                index: i,
-                name: project.sceneDocs[i]?.name ?? sceneFileStem(project.sceneFiles[i]),
-                durationMs: slot.durationMs,
-                hasDoc: !!project.sceneDocs[i],
-                stillsExcluded: project.sceneDocs[i]?.stills?.exclude === true,
-              }))}
+              scenes={sceneRows}
+              viewedIndex={sceneIndex}
               busy={scenesBusy}
               canAddScenes={canAddScenes}
               onBack={() => setDrillIn(null)}
