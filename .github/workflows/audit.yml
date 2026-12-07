@@ -51,7 +51,7 @@ jobs:
       # cargo deny reads Cargo.lock against the RustSec advisory database (the same one cargo audit uses),
       # then holds the graph to deny.toml's licence, bans and sources policy.
       - name: cargo deny check advisories licenses bans sources
-        uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2.1.3
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check advisories licenses bans sources
           manifest-path: src-tauri/Cargo.toml
