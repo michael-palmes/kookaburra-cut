@@ -3,7 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { classify, plan, readBaselines, readStillsBaselines } from "./gate-plan.mjs";
+import {
+  classify,
+  plan,
+  readBaselines,
+  readStillsBaselines,
+  recordedTemplates,
+} from "./gate-plan.mjs";
 import { renderClosure } from "./render-closure.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -95,6 +101,27 @@ describe("gate plan", () => {
     ]);
   });
 
+  test("a recorded template's own files gate only its template leg", () => {
+    const templates = new Set(["spotlight"]);
+    assert.deepEqual(
+      legsOf(
+        plan(
+          ["projects/spotlight/scenes/02-hero.json", "projects/spotlight/template.json"],
+          closure,
+          { templates },
+        ),
+      ),
+      ["template:spotlight@16:9"],
+    );
+    for (const path of ["projects/unveil/scenes/01.tsx", "projects/_samples/phone.png"]) {
+      assert.equal(classify(path, closure, { templates }).kind, "none", path);
+    }
+    assert.deepEqual(
+      legsOf(plan(["projects/showcase-tour/scenes/01.tsx"], closure, { templates })),
+      ["showcase-tour@16:9", "ws:launch-2026@16:9"],
+    );
+  });
+
   test("package.json gates only when dependencies moved", () => {
     assert.equal(classify("package.json", closure, { depsChanged: false }).kind, "none");
     assert.equal(classify("package.json", closure, { depsChanged: true }).kind, "render");
@@ -170,6 +197,14 @@ describe("recorded baselines", () => {
     const b = readBaselines();
     assert.match(b["showcase-tour"]["16:9"], /^[0-9a-f]{8}/);
     assert.match(b["ws:launch-2026"]["16:9"], /^[0-9a-f]{8}/);
+  });
+
+  test("every recorded template row names a bundled template", () => {
+    const templates = recordedTemplates();
+    assert.ok(templates.size > 0);
+    for (const id of templates) {
+      assert.ok(existsSync(join(ROOT, "projects", id, "template.json")), id);
+    }
   });
 
   test("reads stills pagesHash per format, apart from the video table", () => {

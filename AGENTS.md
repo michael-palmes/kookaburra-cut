@@ -107,7 +107,8 @@ change (code review fixes included, see "Code review"). It maps the diff to
 exactly what it needs: Tier 0 checks for the areas touched, then
 `pnpm gate:merge` (the ONE PR gate: showcase-tour +
 `ws:launch-2026`, which must be EQUAL as the null-for-legacy proof) only when
-the export path changed, plus a feature fixture only when its area changed.
+the export path changed, plus a feature fixture only when its area changed
+and a bundled template's `template:<id>` leg only when its own folder changed.
 Each leg exports ONCE against its recorded baseline and falls back to Verify ×2
 on a mismatch; a leg whose inputs haven't changed since an EQUAL run is
 skipped. CI runs every hermetic test, so don't rerun full suites locally.
