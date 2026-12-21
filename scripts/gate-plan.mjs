@@ -166,7 +166,8 @@ export const ACTION_LEGS = [
 const any = (patterns, path) => patterns.some((re) => re.test(path));
 
 /** Whether a path needs the render gate, and why. `closure` is render-closure.mjs's set. */
-export function classify(path, closure, { depsChanged = true } = {}) {
+export function classify(path, closure, opts = {}) {
+  const { depsChanged = true } = opts;
   const render = (why) => ({ kind: "render", why });
   const none = (why) => ({ kind: "none", why });
   if (path === "package.json")
@@ -175,6 +176,9 @@ export function classify(path, closure, { depsChanged = true } = {}) {
   if (path.startsWith("src/") && !/\.test\.tsx?$/.test(path)) {
     return closure.has(path) ? render("on the export path") : none("outside the export path");
   }
+  const template = path.match(/^projects\/([^/]+)\//)?.[1];
+  if (template && (opts.templates ?? recordedTemplates()).has(template))
+    return { kind: "fixture", why: "bundled template", leg: `template:${template}` };
   if (any(NO_VERIFY, path)) return none("never reaches exported pixels");
   // A bundled gate fixture's own files gate only that fixture.
   const fixture = path.match(/^fixtures\/([^/]+)\//)?.[1];
@@ -301,4 +305,15 @@ export function readBaselines(markdown = readFileSync(DETERMINISM, "utf8")) {
     if (Object.keys(row).length > 0) baselines[project] = row;
   }
   return baselines;
+}
+
+let recorded;
+/** Bundled templates with a recorded 16:9 baseline: only these gate on their own folder. */
+export function recordedTemplates() {
+  recorded ??= new Set(
+    Object.entries(readBaselines())
+      .filter(([project, row]) => project.startsWith("template:") && row["16:9"])
+      .map(([project]) => project.slice("template:".length)),
+  );
+  return recorded;
 }
