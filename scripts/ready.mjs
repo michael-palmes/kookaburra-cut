@@ -443,7 +443,9 @@ async function main() {
     // A bundled fixture the branch deleted has nothing left to gate.
     const exists = (id) =>
       id.startsWith("ws:") ||
-      ["projects", "fixtures"].some((d) => existsSync(join(ROOT, d, id, "project.json")));
+      ["projects", "fixtures"].some((d) =>
+        existsSync(join(ROOT, d, id.replace(/^template:/, ""), "project.json")),
+      );
     for (const l of p.legs.filter((l) => !exists(l.project)))
       p.notes.push(`${l.project} no longer exists: skipped`);
     p.legs = p.legs.filter((l) => exists(l.project));

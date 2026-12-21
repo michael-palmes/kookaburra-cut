@@ -2069,6 +2069,12 @@ it.
   motion and shape primitives, `ws:camera-kick-spike` for kicks and the beat
   grid, and the rest in `FEATURE_LEGS` (`scripts/gate-plan.mjs`). A
   hand-rolled workspace mini-project covers anything narrower.
+- **Bundled templates, only when their own folder changes (2026-12-20):** a
+  change under `projects/<id>/` runs that template's `template:<id>` 16:9 leg,
+  once against its row in "Current baselines" (the `template:` prefix finds the
+  shared `projects/_samples/` media). Only a template with a recorded row gates,
+  so recording a row turns its gate on. Shared samples and render-path changes
+  don't add template legs; the full matrix (Tier 3) includes them.
 - **Fixture budget:** a new gate fixture runs 8 s or less (480 frames) unless
   its path genuinely spans longer: an export costs about 0.1 to 0.3 s per 4K
   frame.
@@ -2170,6 +2176,27 @@ Verify ×2 here (the 2026-10-23 note):
 | `ws:mask-fx-spike` (an image-mask seam between two bloom scenes on the effects lane; machine-local, never gated) | `6555ff7f…` | — | — | — | — | — | — | — | — |
 | `ws:motion-toolkit-spike` (the toolkit primitives: shapes, device anchors, text metrics and presets, stamps, dashes, mosaic, taps; machine-local, gated when motion or shape primitives change) | `31fc9fc6…` | `87bb1309…` | — | — | — | — | — | — | — |
 | `ws:fx-spike` (the effects chain: bloom, vignette, LUT, grain; machine-local, gated when effects change; first recorded 2026-11-07 from a Verify ×2 on the grain-hold branch, which leaves an unheld grain's seed as it was) | `b9ff4eee…` | — | — | — | — | — | — | — | — |
+| `template:spotlight` (bundled template, gated when its folder changes) | `fa681fe7…` | — | — | — | — | — | — | — | — |
+| `template:unveil` (bundled template) | `2ce17921…` | — | — | — | — | — | — | — | — |
+| `template:changelog-rundown` (bundled template) | `93650b4d…` | — | — | — | — | — | — | — | — |
+| `template:subscriber-feature-drop` (bundled template) | `5f0e53db…` | — | — | — | — | — | — | — | — |
+| `template:performance-release-stats` (bundled template) | `6e10b9ff…` | — | — | — | — | — | — | — | — |
+| `template:whats-new-social-cut` (bundled template) | `5413a092…` | — | — | — | — | — | — | — | — |
+| `template:dark-mode-launch` (bundled template) | `6a855f90…` | — | — | — | — | — | — | — | — |
+| `template:dev-release-notes` (bundled template) | `fa070652…` | — | — | — | — | — | — | — | — |
+| `template:before-after-update` (bundled template) | `9ecbecc9…` | — | — | — | — | — | — | — | — |
+| `template:feature-deep-dive` (bundled template) | `29342eaa…` | — | — | — | — | — | — | — | — |
+| `template:blank` (bundled template) | `c1d7839c…` | — | — | — | — | — | — | — | — |
+| `template:app-store-preview-30` (bundled template) | `3cfe5e5a…` | — | — | — | — | — | — | — | — |
+| `template:redesign-reveal` (bundled template) | `a3c8c761…` | — | — | — | — | — | — | — | — |
+| `template:quality-release-notes` (bundled template) | `94e41266…` | — | — | — | — | — | — | — | — |
+| `template:onboarding-refresh` (bundled template) | `049cd399…` | — | — | — | — | — | — | — | — |
+
+> **2026-12-20 (bundled template rows):** each `template:<id>` row is what
+> `main` at `6a165971` (0.26.0) exports at 16:9, from a Verify ×2 with both
+> hashes identical. Spotlight matches the hash 0.26.0 shipped; it moved from
+> `182eb16c…` between 30 November and 2 December with no row to flag it. A
+> change under `projects/<id>/` runs that template's leg ("Gate tiers").
 
 > **2026-12-01 (`ws:fx-spike` on three r187):** with the LUT preview fix
 > (#434) in, `ws:fx-spike` 16:9 exports again on `8bd87ec2`, Verify ×2
