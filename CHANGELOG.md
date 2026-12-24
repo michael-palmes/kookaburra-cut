@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- `serde_json` is 1.0.157, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659: a raw JSON value built from a map that skipped validation, a stack overflow on deeply nested raw values, and a wrong error for a non-UTF-8 map key.
+- `serde` is 1.0.230 and `pin-project-lite` is 0.2.19, replacing releases their authors withdrew from crates.io.
+
 ## [0.26.0] - 2026-12-02
 
 ### Added
